@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+    <head>
+        <title>聖誕節倒數計時 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+        <meta name="robots" content="noindex, nofollow" />
+        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
+
+        <meta charset="utf-8" />
+        <meta name="theme-color" content="#91beff" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+
+        <link rel="icon" href="https://haer0248.me/favicon.ico" />
+        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
+    </head>
+
+    <body>
+        <style>
+            @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100..900&display=swap');
+
+            * {
+                margin: 0;
+                box-sizing: border-box;
+            }
+
+            html,
+            body {
+                width: 100%;
+                height: 100%;
+                font-size: 100%;
+            }
+
+            body {
+                font-family: "Noto Sans JP", sans-serif;
+            }
+
+            .time_display {
+                width: 100%;
+                font-size: 50px;
+                color: var(--timer-font-color, #ffffff);
+                font-weight: bold;
+                text-align-last: center;
+                text-shadow:
+                    var(--timer-outline-color, #202020) 2px 0px 0px,
+                    var(--timer-outline-color, #202020) 1.75517px 0.958851px 0px,
+                    var(--timer-outline-color, #202020) 1.0806px 1.68294px 0px,
+                    var(--timer-outline-color, #202020) 0.141474px 1.99499px 0px,
+                    var(--timer-outline-color, #202020) -0.832294px 1.81859px 0px,
+                    var(--timer-outline-color, #202020) -1.60229px 1.19694px 0px,
+                    var(--timer-outline-color, #202020) -1.97999px 0.28224px 0px,
+                    var(--timer-outline-color, #202020) -1.87291px -0.701566px 0px,
+                    var(--timer-outline-color, #202020) -1.30729px -1.51361px 0px,
+                    var(--timer-outline-color, #202020) -0.421592px -1.95506px 0px,
+                    var(--timer-outline-color, #202020) 0.567324px -1.91785px 0px,
+                    var(--timer-outline-color, #202020) 1.41734px -1.41108px 0px,
+                    var(--timer-outline-color, #202020) 1.92034px -0.558831px 0px;
+            }
+        </style>
+
+        <p class="time_display" id="timer"></p>
+        <script>
+            const urlParams = new URLSearchParams(window.location.search);
+            const today = new Date();
+
+            var years = parseInt(urlParams.get('y'), 10);
+            if (!years) {
+                years = today.getFullYear();
+                if (today.getMonth() === 11 && today.getDate() > 25) years += 1;
+            }
+
+            var end_message = urlParams.get('end');
+            if (!end_message || !end_message.trim()) end_message = '🎄 聖誕快樂！';
+
+            var countDownDate = new Date(years, 11, 25, 0, 0, 0).getTime();
+            var x = setInterval(timer, 1000);
+            timer();
+
+            function timer() {
+                let distance = countDownDate - new Date().getTime();
+                if (distance <= 0) {
+                    clearInterval(x);
+                    document.getElementById('timer').innerText = end_message.replace(/\[y\]/g, years);
+                    return;
+                }
+
+                let pad = n => String(n).padStart(2, '0');
+                let days = Math.floor(distance / (1000 * 60 * 60 * 24));
+                let hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                let minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                let seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+                let text = '距離聖誕節還有';
+                if (days > 0) text += ` ${pad(days)} 天`;
+                text += ` ${pad(hours)} 時 ${pad(minutes)} 分 ${pad(seconds)} 秒`;
+                document.getElementById('timer').innerText = text;
+            }
+        </script>
+
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-E5D30J36L6"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag() { dataLayer.push(arguments); }
+            gtag('js', new Date());
+
+            gtag('config', 'G-E5D30J36L6');
+        </script>
+    </body>
+
+</html>
