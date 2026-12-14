@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>聖誕節倒數計時 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+    <link rel="icon" href="https://haer0248.me/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Great+Vibes&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+        body { font-family: 'Noto Sans TC', sans-serif; -webkit-font-smoothing: antialiased; background: #111; }
+        body.is-transparent { background: transparent !important; }
+
+        #snowfall { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+        .stage { position: absolute; left: 50%; top: 50%; transform-origin: center center; z-index: 1; }
+        .num { font-family: 'Fredoka', 'Noto Sans TC', sans-serif; font-variant-numeric: tabular-nums; }
+
+        [data-when="merry"] { display: none !important; }
+        body.is-merry [data-when="merry"] { display: flex !important; }
+        body.is-merry [data-when="count"] { display: none !important; }
+
+        body[data-style="snow"] { background: radial-gradient(ellipse at 50% 115%, #34569a 0%, #162a55 42%, #0a1330 100%); }
+        .snow-scene { width: 1280px; height: 720px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
+        .snow-title { font-size: 34px; font-weight: 700; letter-spacing: .16em; padding-left: .16em; margin-bottom: 56px; text-shadow: 0 2px 14px rgba(0, 0, 0, .35); }
+        .snow-tiles { display: flex; gap: 30px; }
+        .snow-tile { position: relative; min-width: 212px; padding: 50px 22px 26px; border-radius: 28px; background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .05)); border: 1.5px solid rgba(255, 255, 255, .22); text-align: center; box-shadow: 0 20px 44px rgba(3, 8, 24, .45); }
+        .snow-cap { position: absolute; left: -7px; right: -7px; top: -20px; height: 46px; filter: drop-shadow(0 4px 4px rgba(10, 20, 50, .25)); }
+        .snow-cap svg { width: 100%; height: 100%; display: block; }
+        .snow-tile .num { display: block; font-size: 116px; line-height: 1; font-weight: 600; text-shadow: 0 0 26px rgba(145, 190, 255, .6); }
+        .snow-unit { display: block; margin-top: 16px; font-size: 24px; letter-spacing: .3em; padding-left: .3em; color: #cfe0ff; }
+        .snow-date { margin-top: 52px; font-size: 22px; letter-spacing: .45em; padding-left: .45em; color: #a9bfe6; }
+        .snow-merry { flex-direction: column; align-items: center; }
+        .snow-merry strong { font-size: 128px; font-weight: 900; letter-spacing: .08em; text-shadow: 0 0 40px rgba(145, 190, 255, .7); }
+        .snow-merry span { margin-top: 8px; font-family: 'Great Vibes', cursive; font-size: 72px; color: #cfe0ff; }
+
+        body[data-style="lights"] { background: radial-gradient(ellipse at 50% 45%, #1d4c37 0%, #0f2a1f 58%, #07140e 100%); }
+        .lights-scene { position: relative; width: 1280px; height: 720px; color: #fff4e0; }
+        .lights-wire { position: absolute; left: 0; top: 0; width: 1280px; height: 230px; overflow: visible; }
+        .lights-wire .bulb { animation: bulb-blink 2.4s ease-in-out infinite; }
+        @keyframes bulb-blink { 0%, 100% { opacity: 1; } 50% { opacity: .28; } }
+        .lights-body { position: absolute; left: 0; right: 0; top: 190px; bottom: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .lights-title { font-size: 32px; font-weight: 700; letter-spacing: .24em; padding-left: .24em; color: #ffd98a; }
+        .lights-days { display: flex; align-items: baseline; gap: 16px; margin-top: 6px; }
+        .lights-days .num { font-size: 210px; line-height: 1; font-weight: 700; text-shadow: 0 0 30px rgba(255, 200, 120, .55), 0 0 90px rgba(255, 160, 60, .28); }
+        .lights-days small { font-size: 56px; font-weight: 900; color: #ffd98a; }
+        .lights-clock { display: flex; gap: 34px; margin-top: 4px; }
+        .lights-clock div { display: flex; align-items: baseline; gap: 8px; }
+        .lights-clock .num { font-size: 64px; font-weight: 600; }
+        .lights-clock small { font-size: 22px; color: #e8cf9c; font-weight: 700; }
+        .lights-merry { flex-direction: column; align-items: center; }
+        .lights-merry strong { font-size: 140px; font-weight: 900; letter-spacing: .06em; text-shadow: 0 0 30px rgba(255, 200, 120, .6), 0 0 90px rgba(255, 160, 60, .3); }
+        .lights-merry span { font-family: 'Great Vibes', cursive; font-size: 76px; color: #ffd98a; }
+
+
+        body[data-style="card"] { background: #18382a; }
+        .card-scene { width: 720px; height: 720px; padding: 26px; border-radius: 30px; background: repeating-linear-gradient(-45deg, #c62f3a 0 16px, #fbf6ec 16px 32px); box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+        .card-inner { position: relative; height: 100%; border-radius: 18px; background: #fbf6ec; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #2b1d16; font-family: 'Noto Serif TC', serif; overflow: hidden; }
+        .card-inner::before { content: ''; position: absolute; inset: 14px; border: 2px solid #1f5c3d; border-radius: 10px; pointer-events: none; }
+        .card-holly { position: absolute; width: 150px; height: 110px; }
+        .card-holly.tl { left: 18px; top: 16px; }
+        .card-holly.br { right: 18px; bottom: 16px; transform: rotate(180deg); }
+        .card-tree { width: 96px; height: 110px; margin-bottom: 8px; }
+        .card-title { font-size: 28px; font-weight: 900; letter-spacing: .2em; padding-left: .2em; color: #1f5c3d; }
+        .card-days { display: flex; align-items: baseline; gap: 10px; }
+        .card-days b { font-size: 196px; line-height: 1.02; font-weight: 900; color: #c62f3a; font-variant-numeric: tabular-nums; }
+        .card-days small { font-size: 52px; font-weight: 900; color: #c62f3a; }
+        .card-clock { font-size: 34px; font-weight: 600; letter-spacing: .06em; color: #3b2a20; font-variant-numeric: tabular-nums; }
+        .card-clock i { font-style: normal; font-size: 22px; color: #8a6d55; margin: 0 10px 0 4px; }
+        .card-script { margin-top: 18px; font-family: 'Great Vibes', cursive; font-size: 64px; line-height: 1; color: #1f5c3d; }
+        .card-merry { flex-direction: column; align-items: center; }
+        .card-merry strong { font-size: 104px; font-weight: 900; color: #c62f3a; letter-spacing: .06em; }
+
+        body[data-style="bar"] { background: #2a3140; }
+        .bar-scene { width: 580px; height: 124px; display: flex; align-items: center; }
+        .bar { display: flex; align-items: center; gap: 18px; width: 100%; height: 100px; padding: 0 34px 0 12px; border-radius: 999px; background: rgba(13, 18, 30, .88); border: 1.5px solid rgba(255, 255, 255, .12); color: #fff; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+        .bar-icon { position: relative; flex-shrink: 0; width: 76px; height: 76px; border-radius: 50%; background: #c62f3a; display: grid; place-items: center; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .18); }
+        .bar-icon svg { width: 46px; height: 46px; }
+        .bar-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+        .bar-title { font-size: 19px; font-weight: 700; letter-spacing: .14em; color: #ffd98a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .bar-time { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+        .bar-time .num { font-size: 44px; line-height: 1.1; font-weight: 600; }
+        .bar-time small { font-size: 22px; font-weight: 700; color: #cfd6e4; margin-right: 14px; }
+        .bar-merry { align-items: baseline; gap: 14px; }
+        .bar-merry strong { font-size: 38px; font-weight: 900; }
+        .bar-merry span { font-family: 'Great Vibes', cursive; font-size: 34px; color: #ffd98a; }
+    </style>
+</head>
+
+<body>
+    <canvas id="snowfall"></canvas>
+    <div class="stage" id="stage"></div>
+
+    <script>
+        (() => {
+            const params = new URLSearchParams(location.search);
+            const STYLES = {
+                snow: { w: 1280, h: 720, snow: true },
+                lights: { w: 1280, h: 720, snow: false },
+                card: { w: 720, h: 720, snow: false },
+                bar: { w: 580, h: 124, snow: false }
+            };
+
+            const style = STYLES[params.get('style')] ? params.get('style') : 'snow';
+            const conf = STYLES[style];
+            const transparent = params.get('transparent') === '1';
+            const snowParam = params.get('snow');
+            const snowOn = snowParam === null ? conf.snow : snowParam === '1';
+            const targetParam = (params.get('target') || 'day').trim();
+            const customTitle = (params.get('title') || '').trim().slice(0, 40);
+
+            let customDate = null;
+            const m = targetParam.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (m) {
+                const d = new Date(+m[1], +m[2] - 1, +m[3]);
+                if (!isNaN(d)) customDate = d;
+            }
+            const mode = customDate ? 'custom' : (targetParam === 'eve' ? 'eve' : 'day');
+
+            const defaultTitle = { day: '距離聖誕節還有', eve: '距離平安夜還有', custom: '倒數還有' }[mode];
+            const title = customTitle || defaultTitle;
+
+            document.body.dataset.style = style;
+            if (transparent) document.body.classList.add('is-transparent');
+
+            function resolveTarget(now) {
+                if (customDate) {
+                    return { target: customDate, merry: now >= customDate };
+                }
+                const y = now.getFullYear();
+                const day = mode === 'eve' ? 24 : 25;
+                const end = new Date(y, 11, 26);
+                if (now >= end) return { target: new Date(y + 1, 11, day), merry: false };
+                const target = new Date(y, 11, day);
+                return { target, merry: now >= target };
+            }
+
+            function split(ms) {
+                const total = Math.max(0, Math.floor(ms / 1000));
+                return {
+                    d: Math.floor(total / 86400),
+                    h: Math.floor(total % 86400 / 3600),
+                    m: Math.floor(total % 3600 / 60),
+                    s: total % 60
+                };
+            }
+
+            const pad = n => String(n).padStart(2, '0');
+
+            const ICONS = {
+                tree: '<svg viewBox="0 0 48 48"><path d="M24 4l9 12h-5l8 11h-5l9 12H8l9-12h-5l8-11h-5z" fill="currentColor"/><rect x="21" y="39" width="6" height="6" rx="1" fill="currentColor"/></svg>'
+            };
+
+            const snowCap = '<svg viewBox="0 0 226 46" preserveAspectRatio="none"><path d="M8 20C8 8 18 4 30 4h166c12 0 22 4 22 16 0 10-8 14-14 12-4 10-14 12-20 4-6 8-16 10-22 2-8 10-18 10-24 0-6 10-18 12-26 2-8 10-20 8-24-2-8 8-18 8-22-2-6 6-16 6-20-4C18 32 8 30 8 20z" fill="#fff"/></svg>';
+
+            function viewSnow() {
+                return `
+                <div class="snow-scene">
+                    <div class="snow-title" data-title></div>
+                    <div class="snow-tiles" data-when="count">
+                        <div class="snow-tile"><div class="snow-cap">${snowCap}</div><span class="num" data-u="d">0</span><span class="snow-unit">天</span></div>
+                        <div class="snow-tile"><div class="snow-cap">${snowCap}</div><span class="num" data-u="h">00</span><span class="snow-unit">時</span></div>
+                        <div class="snow-tile"><div class="snow-cap">${snowCap}</div><span class="num" data-u="m">00</span><span class="snow-unit">分</span></div>
+                        <div class="snow-tile"><div class="snow-cap">${snowCap}</div><span class="num" data-u="s">00</span><span class="snow-unit">秒</span></div>
+                    </div>
+                    <div class="snow-merry" data-when="merry"><strong>聖誕快樂！</strong><span>Merry Christmas</span></div>
+                    <div class="snow-date num" data-date></div>
+                </div>`;
+            }
+
+            function viewLights() {
+                return `
+                <div class="lights-scene">
+                    <svg class="lights-wire" viewBox="0 0 1280 230" data-wire></svg>
+                    <div class="lights-body">
+                        <div class="lights-title" data-title data-when="count"></div>
+                        <div class="lights-days" data-when="count"><span class="num" data-u="d">0</span><small>天</small></div>
+                        <div class="lights-clock" data-when="count">
+                            <div><span class="num" data-u="h">00</span><small>時</small></div>
+                            <div><span class="num" data-u="m">00</span><small>分</small></div>
+                            <div><span class="num" data-u="s">00</span><small>秒</small></div>
+                        </div>
+                        <div class="lights-merry" data-when="merry"><strong>聖誕快樂！</strong><span>Merry Christmas</span></div>
+                    </div>
+                </div>`;
+            }
+
+            function viewCard() {
+                const holly = '<svg class="card-holly {pos}" viewBox="0 0 150 110"><path d="M10 30c18-6 30 4 44 0-4 10 4 18-2 28-12-4-24 6-38-2 6-8-8-16-4-26z" fill="#1f5c3d"/><path d="M50 16c16 8 30-2 42 6-8 8-4 20-12 26-10-8-24-2-34-12 8-6 0-14 4-20z" fill="#2c7a52"/><circle cx="56" cy="44" r="9" fill="#c62f3a"/><circle cx="70" cy="50" r="8" fill="#d8434d"/><circle cx="60" cy="58" r="7.5" fill="#b02631"/></svg>';
+                const tree = '<svg class="card-tree" viewBox="0 0 96 110"><path d="M48 14l24 30H60l22 28H66l20 26H10l20-26H14l22-28H24z" fill="#1f5c3d"/><rect x="42" y="98" width="12" height="10" rx="2" fill="#7a4a2a"/><path d="M48 2l3.2 6.6 7.3.9-5.4 5 1.4 7.2L48 18.2l-6.5 3.5 1.4-7.2-5.4-5 7.3-.9z" fill="#e2a93b"/><circle cx="42" cy="40" r="4" fill="#c62f3a"/><circle cx="58" cy="58" r="4" fill="#e2a93b"/><circle cx="36" cy="70" r="4" fill="#e2a93b"/><circle cx="62" cy="84" r="4" fill="#c62f3a"/><circle cx="30" cy="90" r="4" fill="#c62f3a"/></svg>';
+                return `
+                <div class="card-scene">
+                    <div class="card-inner">
+                        ${holly.replace('{pos}', 'tl')}
+                        ${holly.replace('{pos}', 'br')}
+                        ${tree}
+                        <div class="card-title" data-title data-when="count"></div>
+                        <div class="card-days" data-when="count"><b data-u="d">0</b><small>天</small></div>
+                        <div class="card-clock" data-when="count"><span data-u="h">00</span><i>時</i><span data-u="m">00</span><i>分</i><span data-u="s">00</span><i>秒</i></div>
+                        <div class="card-merry" data-when="merry"><strong>聖誕快樂</strong></div>
+                        <div class="card-script">Merry Christmas</div>
+                    </div>
+                </div>`;
+            }
+
+            function viewBar() {
+                return `
+                <div class="bar-scene">
+                    <div class="bar">
+                        <div class="bar-icon" style="color:#fff">${ICONS.tree}</div>
+                        <div class="bar-text">
+                            <div class="bar-title" data-title data-when="count"></div>
+                            <div class="bar-time" data-when="count"><span class="num" data-u="d">0</span><small>天</small><span class="num" data-hms>00:00:00</span></div>
+                            <div class="bar-merry" data-when="merry"><strong>聖誕快樂！</strong><span>Merry Christmas</span></div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            const VIEWS = { snow: viewSnow, lights: viewLights, card: viewCard, bar: viewBar };
+            const stage = document.getElementById('stage');
+            stage.style.width = conf.w + 'px';
+            stage.style.height = conf.h + 'px';
+            stage.innerHTML = VIEWS[style]();
+            stage.querySelectorAll('[data-title]').forEach(el => { el.textContent = title; });
+
+            const wire = stage.querySelector('[data-wire]');
+            if (wire) buildLights(wire);
+
+            function buildLights(svg) {
+                const NS = 'http://www.w3.org/2000/svg';
+                const colors = ['#ff5a5a', '#ffcf4d', '#55e09a', '#91BEFF', '#ff8ad1'];
+                const spans = [
+                    [[-30, 24], [320, 200], [640, 34]],
+                    [[640, 34], [960, 200], [1310, 24]]
+                ];
+                let defs = document.createElementNS(NS, 'defs');
+                defs.innerHTML = '<filter id="glow" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="9"/></filter>';
+                svg.appendChild(defs);
+                let idx = 0;
+                spans.forEach(([p0, c, p1]) => {
+                    const path = document.createElementNS(NS, 'path');
+                    path.setAttribute('d', `M${p0[0]} ${p0[1]} Q${c[0]} ${c[1]} ${p1[0]} ${p1[1]}`);
+                    path.setAttribute('fill', 'none');
+                    path.setAttribute('stroke', '#1b120c');
+                    path.setAttribute('stroke-width', '3');
+                    svg.appendChild(path);
+                    const count = 12;
+                    for (let i = 1; i < count; i++) {
+                        const t = i / count;
+                        const x = (1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p1[0];
+                        const y = (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p1[1];
+                        const dx = 2 * (1 - t) * (c[0] - p0[0]) + 2 * t * (p1[0] - c[0]);
+                        const dy = 2 * (1 - t) * (c[1] - p0[1]) + 2 * t * (p1[1] - c[1]);
+                        const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+                        const tilt = (i % 2 ? 1 : -1) * 10;
+                        const color = colors[idx % colors.length];
+                        const g = document.createElementNS(NS, 'g');
+                        g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(ang * .35 + tilt).toFixed(1)})`);
+                        const inner = document.createElementNS(NS, 'g');
+                        inner.innerHTML = `
+                            <g class="bulb" style="animation-delay:${(-(idx * 0.37) % 2.4).toFixed(2)}s">
+                                <ellipse cx="0" cy="26" rx="18" ry="22" fill="${color}" filter="url(#glow)" opacity=".9"/>
+                                <ellipse cx="0" cy="24" rx="9" ry="14" fill="${color}"/>
+                                <ellipse cx="-3" cy="19" rx="2.6" ry="5" fill="#fff" opacity=".55"/>
+                            </g>
+                            <rect x="-5.5" y="2" width="11" height="10" rx="2" fill="#2c2b2a"/>`;
+                        g.appendChild(inner);
+                        svg.appendChild(g);
+                        idx++;
+                    }
+                });
+            }
+
+            function fit() {
+                const scale = Math.min(innerWidth / conf.w, innerHeight / conf.h);
+                stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+                return scale;
+            }
+            let scale = fit();
+            addEventListener('resize', () => { scale = fit(); resizeSnow(); });
+
+            const units = {};
+            stage.querySelectorAll('[data-u]').forEach(el => { units[el.dataset.u] = el; });
+            const hmsEl = stage.querySelector('[data-hms]');
+            const dateEl = stage.querySelector('[data-date]');
+
+            function setText(el, v) {
+                if (el && el.textContent !== v) el.textContent = v;
+            }
+
+            function tick() {
+                const now = new Date();
+                const { target, merry } = resolveTarget(now);
+                document.body.classList.toggle('is-merry', merry);
+                const t = split(target - now);
+                setText(units.d, String(t.d));
+                setText(units.h, pad(t.h));
+                setText(units.m, pad(t.m));
+                setText(units.s, pad(t.s));
+                setText(hmsEl, `${pad(t.h)}:${pad(t.m)}:${pad(t.s)}`);
+                setText(dateEl, `${target.getFullYear()}.${pad(target.getMonth() + 1)}.${pad(target.getDate())}`);
+            }
+
+            tick();
+            setInterval(tick, 250);
+
+            const canvas = document.getElementById('snowfall');
+            const ctx = canvas.getContext('2d');
+            let flakes = [];
+
+            function resizeSnow() {
+                const dpr = Math.min(devicePixelRatio || 1, 2);
+                canvas.width = innerWidth * dpr;
+                canvas.height = innerHeight * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                const want = Math.round(innerWidth * innerHeight / 9000);
+                while (flakes.length < want) flakes.push(newFlake(true));
+                flakes.length = want;
+            }
+
+            function newFlake(anywhere) {
+                return {
+                    x: Math.random() * innerWidth,
+                    y: anywhere ? Math.random() * innerHeight : -10,
+                    r: (Math.random() * 2.6 + 1) * Math.max(scale, .5),
+                    v: Math.random() * .6 + .4,
+                    a: Math.random() * Math.PI * 2,
+                    o: Math.random() * .5 + .45
+                };
+            }
+
+            if (snowOn) {
+                resizeSnow();
+                let last = performance.now();
+                const loop = now => {
+                    const dt = Math.min((now - last) / 16.7, 3);
+                    last = now;
+                    ctx.clearRect(0, 0, innerWidth, innerHeight);
+                    for (let i = 0; i < flakes.length; i++) {
+                        const f = flakes[i];
+                        f.a += .012 * dt;
+                        f.y += f.v * dt * (1 + f.r * .25);
+                        f.x += Math.sin(f.a) * .45 * dt;
+                        if (f.y > innerHeight + 10) flakes[i] = newFlake(false);
+                        ctx.globalAlpha = f.o;
+                        ctx.fillStyle = '#fff';
+                        ctx.beginPath();
+                        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    requestAnimationFrame(loop);
+                };
+                requestAnimationFrame(loop);
+            } else {
+                canvas.remove();
+            }
+        })();
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-E5D30J36L6"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-E5D30J36L6');
+    </script>
+</body>
+
+</html>
