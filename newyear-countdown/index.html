@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+    <head>
+        <title>跨年倒數計時（煙火） ◃ 網頁小工具 😺 tools.nekolive.net</title>
+        <meta name="robots" content="noindex, nofollow" />
+        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
+        <meta charset="utf-8" />
+        <meta name="theme-color" content="#91beff" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, shrink-to-fit=no" />
+
+        <link rel="icon" href="https://haer0248.me/favicon.ico" />
+        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
+
+        <link rel="stylesheet" href="/static/styles.min.css" />
+        <style>
+            .ny-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem 1.5rem; margin-bottom: 1rem; padding: 1rem 1.25rem; background: var(--bg2); border: 1px solid var(--border); }
+            .ny-options .form-group { margin-bottom: 0; }
+            .ny-options .radio-group { flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+            .ny-options .radio-label { margin: 0; }
+            .ny-options .form-hint { margin-top: 0.35rem; }
+            #nyCustomDate { margin-top: 0.5rem; }
+            .ny-colors-title { font-size: 0.85rem; font-weight: 700; color: var(--text); margin: 0 0 0.75rem; }
+            .ny-color { display: flex; align-items: center; gap: 0.6rem; }
+            .ny-color input[type="color"] { width: 3rem; flex-shrink: 0; }
+            .ny-color input[type="color"]:disabled { opacity: 0.35; cursor: not-allowed; }
+            .ny-color-set { display: flex; gap: 0.4rem; }
+            .ny-sim { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 2rem; }
+            .ny-sim span { font-size: 0.83rem; color: var(--text-muted); }
+            .ny-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
+            @media (max-width: 860px) { .ny-grid { grid-template-columns: 1fr; } }
+            .ny-item { background: var(--bg2); border: 1px solid var(--border); display: flex; flex-direction: column; }
+            .ny-item.is-wide { grid-column: 1 / -1; }
+            .ny-preview { position: relative; background: #000; overflow: hidden; }
+            .ny-preview.is-checker { background: repeating-conic-gradient(#2a2a32 0 25%, #1c1c21 0 50%) 0 0 / 20px 20px; }
+            .ny-preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+            .ny-meta { padding: 0.85rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+            .ny-name { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+            .ny-name b { font-size: 1rem; color: var(--text); }
+            .ny-name span { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+            .ny-desc { font-size: 0.83rem; color: var(--text-muted); margin: 0; }
+            .ny-url { display: flex; gap: 0.5rem; }
+            .ny-url input { flex: 1; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+        </style>
+    </head>
+
+    <body>
+
+        <div id="mainContent">
+            <nav class="site-nav">
+                <div class="site-nav-inner">
+                    <a href="https://tools.nekolive.net/" class="site-nav-brand">線上小工具</a>
+                </div>
+            </nav>
+
+            <div class="page-wide">
+                <h1 class="page-title">跨年倒數計時（煙火）</h1>
+
+                <div class="callout info">
+                    四種樣式的跨年倒數，可以直接開來看，也可以把網址貼到 OBS 的瀏覽器來源。最後 10 秒數字會放大，倒數到 00:00:00 會放煙火，放完設定的發數就停。勾選背景透明後只會留下倒數和煙火，畫面會自動縮放到來源大小。
+                </div>
+
+                <div class="ny-options">
+                    <div class="form-group">
+                        <label>倒數到</label>
+                        <div class="radio-group">
+                            <label class="radio-label"><input type="radio" name="nyTarget" value="newyear" checked> 新年 1/1 00:00</label>
+                            <label class="radio-label"><input type="radio" name="nyTarget" value="custom"> 自訂日期時間</label>
+                        </div>
+                        <input type="datetime-local" id="nyCustomDate" class="hidden">
+                    </div>
+                    <div class="form-group">
+                        <label for="nyTitle">標題</label>
+                        <input type="text" id="nyTitle" maxlength="40" placeholder="留空使用預設文字">
+                        <p class="form-hint">[y] 會換成年份</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="nyEnd">結束文字</label>
+                        <input type="text" id="nyEnd" maxlength="40" placeholder="新年快樂！">
+                        <p class="form-hint">[y] 會換成年份</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="nyFw">煙火</label>
+                        <select id="nyFw">
+                            <option value="">依樣式預設</option>
+                            <option value="1">開啟</option>
+                            <option value="0">關閉</option>
+                        </select>
+                        <p class="form-hint">小橫條預設不放煙火</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="nyShots">煙火發數</label>
+                        <input type="number" id="nyShots" min="1" max="200" step="1" value="36">
+                        <p class="form-hint">1 到 200 發，大約每秒 2 發</p>
+                    </div>
+                    <div class="form-group">
+                        <label>其他</label>
+                        <label class="radio-label"><input type="checkbox" id="nyFinal" checked> 最後 10 秒放大數字</label>
+                        <label class="radio-label"><input type="checkbox" id="nyTransparent"> 背景透明（OBS）</label>
+                    </div>
+                </div>
+
+                <div class="ny-options">
+                    <div class="form-group">
+                        <label>主色</label>
+                        <div class="ny-color">
+                            <input type="color" id="nyAccent" value="#ffd98a" disabled>
+                            <label class="radio-label"><input type="checkbox" data-color-toggle="nyAccent"> 自訂</label>
+                        </div>
+                        <p class="form-hint">標題、單位、邊框和光暈</p>
+                    </div>
+                    <div class="form-group">
+                        <label>數字文字</label>
+                        <div class="ny-color">
+                            <input type="color" id="nyText" value="#ffffff" disabled>
+                            <label class="radio-label"><input type="checkbox" data-color-toggle="nyText"> 自訂</label>
+                        </div>
+                        <p class="form-hint">倒數數字和結束文字</p>
+                    </div>
+                    <div class="form-group">
+                        <label>背景</label>
+                        <div class="ny-color">
+                            <input type="color" id="nyBg" value="#131d3d" disabled>
+                            <label class="radio-label"><input type="checkbox" data-color-toggle="nyBg"> 自訂</label>
+                        </div>
+                        <p class="form-hint">背景、賀卡底色和小橫條底色</p>
+                    </div>
+                    <div class="form-group">
+                        <label>煙火與點綴</label>
+                        <div class="ny-color">
+                            <div class="ny-color-set">
+                                <input type="color" id="nyFwc1" value="#ffd36b" disabled>
+                                <input type="color" id="nyFwc2" value="#91beff" disabled>
+                                <input type="color" id="nyFwc3" value="#ff7ad9" disabled>
+                            </div>
+                            <label class="radio-label"><input type="checkbox" data-color-toggle="nyFwc1,nyFwc2,nyFwc3"> 自訂</label>
+                        </div>
+                        <p class="form-hint">煙火、燈泡和賀卡彩紙，沒勾就是繽紛配色</p>
+                    </div>
+                </div>
+
+                <div class="ny-sim">
+                    <button type="button" class="btn btn-primary" id="nySim">模擬倒數 15 秒</button>
+                    <button type="button" class="btn hidden" id="nySimStop">停止模擬</button>
+                    <span id="nySimHint">先在這裡看看歸零和煙火的樣子，模擬不會影響複製的網址。</span>
+                </div>
+
+                <div class="ny-grid" id="nyGrid"></div>
+            </div>
+
+            <footer class="site-footer">
+                <div class="site-footer-inner">
+                    Made with 🩵 <a href="https://haer0248.me/" target="_blank" rel="noopener noreferrer">猫又おにぎり (NekomataOnigiri)</a> • Powered by <a href="https://nekolive.net/" target="_blank" rel="noopener noreferrer">Nekolive.net</a>
+                </div>
+            </footer>
+        </div>
+
+        <script>
+            (() => {
+                const STYLES = [
+                    { key: 'night', name: '星空', size: '1280 × 720', w: 1280, h: 720, desc: '閃爍的星空配上四格數字，煙火在背後綻開。', wide: true },
+                    { key: 'lights', name: '燈串', size: '1280 × 720', w: 1280, h: 720, desc: '頂端掛一排彩色燈泡，歸零後會閃得更快。', wide: true },
+                    { key: 'card', name: '賀卡', size: '720 × 720', w: 720, h: 720, desc: '深藍金邊的賀卡，適合放在畫面角落。' },
+                    { key: 'bar', name: '小橫條', size: '580 × 124', w: 580, h: 124, desc: '一行就看完，放在直播畫面上方或下方剛好。' }
+                ];
+
+                const grid = document.getElementById('nyGrid');
+                const titleEl = document.getElementById('nyTitle');
+                const endEl = document.getElementById('nyEnd');
+                const fwEl = document.getElementById('nyFw');
+                const shotsEl = document.getElementById('nyShots');
+                const finalEl = document.getElementById('nyFinal');
+                const transparentEl = document.getElementById('nyTransparent');
+                const dateEl = document.getElementById('nyCustomDate');
+                const simBtn = document.getElementById('nySim');
+                const simStop = document.getElementById('nySimStop');
+                const simHint = document.getElementById('nySimHint');
+                const base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'obs.html';
+                const items = [];
+                let simulating = false;
+                let simTimer = null;
+
+                STYLES.forEach(s => {
+                    const item = document.createElement('div');
+                    item.className = 'ny-item' + (s.wide ? ' is-wide' : '');
+
+                    const preview = document.createElement('div');
+                    preview.className = 'ny-preview';
+                    preview.style.aspectRatio = `${s.w} / ${s.h}`;
+                    const iframe = document.createElement('iframe');
+                    iframe.loading = 'lazy';
+                    iframe.title = s.name;
+                    preview.appendChild(iframe);
+
+                    const meta = document.createElement('div');
+                    meta.className = 'ny-meta';
+
+                    const name = document.createElement('div');
+                    name.className = 'ny-name';
+                    const b = document.createElement('b');
+                    b.textContent = s.name;
+                    const size = document.createElement('span');
+                    size.textContent = '建議尺寸 ' + s.size;
+                    name.append(b, size);
+
+                    const desc = document.createElement('p');
+                    desc.className = 'ny-desc';
+                    desc.textContent = s.desc;
+
+                    const row = document.createElement('div');
+                    row.className = 'ny-url';
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.readOnly = true;
+                    const copy = document.createElement('button');
+                    copy.type = 'button';
+                    copy.className = 'btn btn-sm';
+                    copy.textContent = '複製';
+                    copy.addEventListener('click', () => {
+                        navigator.clipboard.writeText(input.value).then(() => {
+                            copy.textContent = '已複製';
+                            setTimeout(() => { copy.textContent = '複製'; }, 1500);
+                        });
+                    });
+                    const open = document.createElement('a');
+                    open.className = 'btn btn-sm btn-primary';
+                    open.target = '_blank';
+                    open.rel = 'noopener';
+                    open.textContent = '開啟';
+                    row.append(input, copy, open);
+
+                    meta.append(name, desc, row);
+                    item.append(preview, meta);
+                    grid.appendChild(item);
+                    items.push({ s, iframe, input, open, preview });
+                });
+
+                function buildQuery(style) {
+                    const q = new URLSearchParams();
+                    q.set('style', style);
+                    const mode = document.querySelector('input[name="nyTarget"]:checked').value;
+                    if (mode === 'custom' && dateEl.value) q.set('target', dateEl.value);
+                    const title = titleEl.value.trim();
+                    if (title) q.set('title', title);
+                    const end = endEl.value.trim();
+                    if (end) q.set('end', end);
+                    if (fwEl.value !== '') q.set('fw', fwEl.value);
+                    const shots = Math.min(200, Math.max(1, parseInt(shotsEl.value, 10) || 36));
+                    if (shots !== 36) q.set('shots', String(shots));
+                    if (!finalEl.checked) q.set('final', '0');
+                    [['nyAccent', 'accent'], ['nyText', 'text'], ['nyBg', 'bg']].forEach(([id, key]) => {
+                        const el = document.getElementById(id);
+                        if (!el.disabled) q.set(key, el.value.replace('#', ''));
+                    });
+                    const fwc = ['nyFwc1', 'nyFwc2', 'nyFwc3'].map(id => document.getElementById(id)).filter(el => !el.disabled).map(el => el.value.replace('#', ''));
+                    if (fwc.length) q.set('fwc', fwc.join(','));
+                    if (transparentEl.checked) q.set('transparent', '1');
+                    return q.toString();
+                }
+
+                function update(force) {
+                    const mode = document.querySelector('input[name="nyTarget"]:checked').value;
+                    dateEl.classList.toggle('hidden', mode !== 'custom');
+                    items.forEach(({ s, iframe, input, open, preview }) => {
+                        const url = base + '?' + buildQuery(s.key);
+                        input.value = url;
+                        open.href = url;
+                        preview.classList.toggle('is-checker', transparentEl.checked);
+                        let src = url;
+                        if (simulating) {
+                            src += '&test=15';
+                            if (fwEl.value === '') src += '&fw=1';
+                        }
+                        if (force || iframe.src !== src) iframe.src = src;
+                    });
+                }
+
+                function stopSim() {
+                    simulating = false;
+                    clearTimeout(simTimer);
+                    simBtn.textContent = '模擬倒數 15 秒';
+                    simStop.classList.add('hidden');
+                    simHint.textContent = '先在這裡看看歸零和煙火的樣子，模擬不會影響複製的網址。';
+                    update(true);
+                }
+
+                simBtn.addEventListener('click', () => {
+                    simulating = true;
+                    simBtn.textContent = '重新模擬';
+                    simStop.classList.remove('hidden');
+                    simHint.textContent = '模擬中：15 秒後歸零，小橫條在模擬時也會放煙火。';
+                    update(true);
+                    clearTimeout(simTimer);
+                    const shots = Math.min(200, Math.max(1, parseInt(shotsEl.value, 10) || 36));
+                    simTimer = setTimeout(stopSim, (15 + shots * 0.5 + 8) * 1000);
+                });
+                simStop.addEventListener('click', stopSim);
+
+                let timer = null;
+                const later = () => {
+                    clearTimeout(timer);
+                    timer = setTimeout(() => update(false), 400);
+                };
+
+                document.querySelectorAll('input[name="nyTarget"]').forEach(el => el.addEventListener('change', () => update(false)));
+                [fwEl, finalEl, transparentEl, dateEl].forEach(el => el.addEventListener('change', () => update(false)));
+                [titleEl, endEl, shotsEl].forEach(el => el.addEventListener('input', later));
+                document.querySelectorAll('[data-color-toggle]').forEach(box => {
+                    box.checked = false;
+                    box.addEventListener('change', () => {
+                        box.dataset.colorToggle.split(',').forEach(id => { document.getElementById(id).disabled = !box.checked; });
+                        update(false);
+                    });
+                });
+                document.querySelectorAll('.ny-color input[type="color"]').forEach(el => el.addEventListener('input', later));
+                update(false);
+            })();
+        </script>
+
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-E5D30J36L6"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag() { dataLayer.push(arguments); }
+            gtag('js', new Date());
+
+            gtag('config', 'G-E5D30J36L6');
+        </script>
+
+    </body>
+
+</html>
