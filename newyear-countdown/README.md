@@ -1,10 +1,12 @@
-# 小工具-跨年倒數計時（煙火）可設定資料
-[`https://tools.nekolive.net/newyear-countdown`](https://tools.nekolive.net/newyear-countdown)  
+# 小工具-跨年倒數（煙火）
+[`https://tools.nekolive.net/newyear-countdown/`](https://tools.nekolive.net/newyear-countdown/)  
 
-建議直接到上方網址挑樣式、調整設定，再複製網址貼到 OBS 瀏覽器來源。頁面上可以按「模擬倒數 15 秒」先看歸零和煙火的樣子。  
-OBS 用的網址是 `https://tools.nekolive.net/newyear-countdown/obs.html`，畫面會自動縮放成瀏覽器來源的大小。
+在設定頁挑樣式、調整設定，再複製「OBS 瀏覽器來源」的網址貼到 OBS，之後改設定不用換網址。按「模擬倒數 15 秒」可以先看歸零和煙火的樣子。  
+OBS 用的頁面是 `https://tools.nekolive.net/newyear-countdown/obs.html`，畫面會自動縮放成瀏覽器來源的大小。
 
-最後 10 秒數字會放大，倒數到 00:00:00 會顯示「新年快樂！」並放煙火，放完設定的發數就停。1/1 當天都會維持「新年快樂！」，1/2 之後自動倒數到下一年。
+最後 10 秒數字會放大，倒數到 00:00:00 會顯示「新年快樂！」並放煙火，放完設定的發數就停。1/1 當天都會維持「新年快樂！」，1/2 起自動倒數到下一年。
+
+不想連雲端時，可以把下面的設定寫在 `obs.html` 後面。設定頁的「複製不連雲端的網址」會自動產生。
 
 ## 樣式
 qs: `style`  

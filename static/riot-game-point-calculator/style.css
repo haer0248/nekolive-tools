@@ -1,0 +1,54 @@
+.nk .game-tabs {
+    margin-bottom: 24px;
+}
+
+.nk .game-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 32px;
+    align-items: start;
+    margin-bottom: 24px;
+}
+
+.nk .game-form {
+    margin-bottom: 28px;
+}
+
+.nk .plan-table .bought-col {
+    width: 64px;
+}
+
+.nk .plan-table label {
+    display: flex;
+    align-items: center;
+}
+
+.nk .plan-table tr.is-bought td:not(.bought-col) {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.nk .plan-table tfoot td {
+    border-bottom: 0;
+    font-weight: 700;
+}
+
+.nk .plan-summary {
+    margin-top: 8px;
+    margin-bottom: 12px;
+    font-size: 16px;
+}
+
+.nk .plan-summary b {
+    font-family: var(--font-round);
+}
+
+.nk .result .callout {
+    margin-bottom: 16px;
+}
+
+@media (max-width: 860px) {
+    .nk .game-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

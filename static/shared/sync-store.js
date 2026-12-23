@@ -1,359 +1,494 @@
 (function (global) {
     'use strict';
 
-    var STORE_PREFIX = 'nekolive:';
-    var PAIR_CODE_KEY = STORE_PREFIX + 'pairCode';
-    var HISTORY_LIMIT = 20;
+    const PREFIX = 'nekolive:';
+    const PAIR_KEY = PREFIX + 'pairCode';
+    const MOVE_KEY = PREFIX + 'pairMove';
+    const HISTORY_LIMIT = 20;
+    const PAIR_RE = /^[a-zA-Z0-9]{4,40}$/;
+    const STRONG_PAIR_LENGTH = 20;
+    const FOREIGN_KEY = PREFIX + 'otherPairs';
+    const FOREIGN_LIMIT = 5;
+    const MAX_CONFIG_LENGTH = 200 * 1024;
+    const inObs = !!global.obsstudio || navigator.userAgent.includes('OBS');
 
-    function randomPairCode() {
-        var cryptoObj = global.crypto || global.msCrypto;
-        var bytes = new Uint8Array(10);
-        if (cryptoObj && cryptoObj.getRandomValues) {
-            cryptoObj.getRandomValues(bytes);
-        } else {
-            for (var i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    const server = global.__NEKO_SYNC_SERVER__ || {};
+    const apiBase = /^https?:\/\//.test(server.apiBase || '') ? server.apiBase.replace(/\/+$/, '') : '';
+
+    function read(key) {
+        try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+
+    function write(key, value) {
+        try {
+            localStorage.setItem(key, value);
+            return true;
+        } catch (e) {
+            return false;
         }
-        var out = '';
-        for (var j = 0; j < bytes.length; j++) {
-            out += bytes[j].toString(36).padStart(2, '0');
+    }
+
+    function remove(key) {
+        try { localStorage.removeItem(key); } catch (e) { return; }
+    }
+
+    function parse(raw) {
+        try {
+            const value = JSON.parse(raw);
+            return isObject(value) ? value : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function isObject(value) {
+        return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+
+    function merge(defaults, data) {
+        const out = {};
+        for (const source of [defaults, data]) {
+            if (!isObject(source)) continue;
+            for (const key of Object.keys(source)) {
+                if (key !== '__proto__' && source[key] !== undefined && source[key] !== null) out[key] = source[key];
+            }
         }
         return out;
     }
 
-    function getPairCode() {
-        var code = null;
-        try { code = localStorage.getItem(PAIR_CODE_KEY); } catch (e) {}
-        if (!code) {
-            code = randomPairCode();
-            try { localStorage.setItem(PAIR_CODE_KEY, code); } catch (e) {}
-        }
-        return code;
+    function isPlainData(value, depth = 0) {
+        if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+        if (typeof value === 'number') return Number.isFinite(value);
+        if (typeof value !== 'object' || depth > 6) return false;
+        return Object.keys(value).every((key) => !['__proto__', 'toString', 'valueOf', 'toJSON'].includes(key) && isPlainData(value[key], depth + 1));
     }
 
-    function setPairCode(code) {
-        code = (code || '').trim();
-        if (!code) return false;
-        try { localStorage.setItem(PAIR_CODE_KEY, code); } catch (e) { return false; }
-        return true;
+    function isWidgetData(value) {
+        return isObject(value) && isPlainData(value) && JSON.stringify(value).length <= MAX_CONFIG_LENGTH;
     }
 
-    function syncServerConfigured() {
-        var cfg = global.__NEKO_SYNC_SERVER__;
-        return !!(cfg && cfg.apiBase && cfg.apiBase.indexOf('YOUR_') !== 0 &&
-            typeof global.fetch === 'function' && typeof global.EventSource === 'function');
-    }
-
-    function apiBase() {
-        var cfg = global.__NEKO_SYNC_SERVER__;
-        return cfg && cfg.apiBase ? cfg.apiBase.replace(/\/+$/, '') : '';
-    }
-
-    function apiUrl(pairCode, widgetId, suffix) {
-        return apiBase() + '/api/' + suffix + '/' + encodeURIComponent(pairCode) + '/' + encodeURIComponent(widgetId);
-    }
-
-    function NekoSync(widgetId, options) {
-        options = options || {};
-        this.widgetId = widgetId;
-        this.localKey = STORE_PREFIX + widgetId + ':config';
-        this.historyKey = STORE_PREFIX + widgetId + ':history';
-        this.defaults = options.defaults || {};
-        this.schemaVersion = options.schemaVersion || 1;
-        this._changeCallbacks = [];
-        this._statusCallbacks = [];
-        this._saveResultCallbacks = [];
-        this._eventSource = null;
-        this._suppressNextRemote = false;
-        this._status = 'local-only';
-    }
-
-    NekoSync.prototype.getPairCode = getPairCode;
-
-    NekoSync.prototype.setPairCode = function (code) {
-        var ok = setPairCode(code);
-        if (ok) this.connect();
-        return ok;
-    };
-
-    NekoSync.prototype.regeneratePairCode = function () {
-        var code = randomPairCode();
-        setPairCode(code);
-        this.connect();
-        return code;
-    };
-
-    NekoSync.prototype.isCloudConfigured = function () {
-        return syncServerConfigured();
-    };
-
-    NekoSync.prototype.getStatus = function () {
-        return this._status;
-    };
-
-    NekoSync.prototype._setStatus = function (s) {
-        if (this._status === s) return;
-        this._status = s;
-        for (var i = 0; i < this._statusCallbacks.length; i++) {
-            try { this._statusCallbacks[i](s); } catch (e) {}
-        }
-    };
-
-    NekoSync.prototype.onStatusChange = function (cb) {
-        this._statusCallbacks.push(cb);
-        cb(this._status);
-    };
-
-    NekoSync.prototype.onSaveResult = function (cb) {
-        this._saveResultCallbacks.push(cb);
-    };
-
-    NekoSync.prototype._fireSaveResult = function (result) {
-        for (var i = 0; i < this._saveResultCallbacks.length; i++) {
-            try { this._saveResultCallbacks[i](result); } catch (e) {}
-        }
-    };
-
-    NekoSync.prototype.hasLocalData = function () {
-        try { return localStorage.getItem(this.localKey) !== null; } catch (e) { return false; }
-    };
-
-    NekoSync.prototype.loadLocal = function () {
+    // 別人的配對碼只留最近幾份，不然一直開不同的網址會把自己的儲存空間塞滿。
+    function keepForeign(scope) {
+        if (inObs) return;
+        let list = [];
         try {
-            var raw = localStorage.getItem(this.localKey);
-            if (raw) {
-                var parsed = JSON.parse(raw);
-                var merged = {};
-                for (var k in this.defaults) merged[k] = this.defaults[k];
-                for (var k2 in parsed) merged[k2] = parsed[k2];
-                return merged;
-            }
+            list = JSON.parse(read(FOREIGN_KEY)) || [];
         } catch (e) {
-            console.warn('[NekoSync] 讀取本機設定失敗', e);
+            list = [];
         }
-        var out = {};
-        for (var k3 in this.defaults) out[k3] = this.defaults[k3];
+        if (!Array.isArray(list) || list[0] === scope) return;
+        list = [scope, ...list.filter((s) => typeof s === 'string' && s !== scope && /^nekolive:[\w-]+:[a-zA-Z0-9]{4,40}:$/.test(s))];
+        for (const old of list.splice(FOREIGN_LIMIT)) ['config', 'history', 'unsynced'].forEach((name) => remove(old + name));
+        write(FOREIGN_KEY, JSON.stringify(list));
+    }
+
+    // 還沒傳到雲端的記號。每次儲存都不一樣，前一次的上傳成功時才不會把後一次的記號拿掉。
+    function markUnsynced(key) {
+        write(key, crypto.getRandomValues(new Uint32Array(2)).join('-'));
+    }
+
+    function clearUnsynced(key, mark) {
+        if (read(key) === mark) remove(key);
+    }
+
+    function newPairCode() {
+        const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+        let out = '';
+        while (out.length < 24) {
+            for (const byte of crypto.getRandomValues(new Uint8Array(32))) {
+                if (byte < letters.length * 4 && out.length < 24) out += letters[byte % letters.length];
+            }
+        }
         return out;
-    };
+    }
 
-    NekoSync.prototype.saveLocal = function (data) {
-        try {
-            localStorage.setItem(this.localKey, JSON.stringify(data));
-        } catch (e) {
-            console.warn('[NekoSync] 寫入本機設定失敗（可能是無痕模式或空間不足）', e);
-        }
-    };
+    function storedPairCode() {
+        const code = read(PAIR_KEY);
+        return code && PAIR_RE.test(code) ? code : null;
+    }
 
-    NekoSync.prototype.save = function (data, opts) {
-        opts = opts || {};
-        var payload = {};
-        for (var k in this.defaults) payload[k] = this.defaults[k];
-        for (var k2 in data) payload[k2] = data[k2];
+    function ensurePairCode() {
+        const stored = storedPairCode();
+        if (stored) return stored;
+        const code = newPairCode();
+        write(PAIR_KEY, code);
+        return code;
+    }
 
-        this.saveLocal(payload);
-        if (!opts.skipHistory) this._pushHistoryLocal(payload);
+    function urlPairCode() {
+        const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+        const code = (hash.get('pair') || new URLSearchParams(location.search).get('pair') || '').trim();
+        return PAIR_RE.test(code) ? code : null;
+    }
 
-        if (!opts.silent) {
-            for (var i = 0; i < this._changeCallbacks.length; i++) {
-                try { this._changeCallbacks[i](payload, 'local'); } catch (e) {}
-            }
-        }
-
-        var self = this;
-        if (syncServerConfigured()) {
-            this._suppressNextRemote = true;
-            var code = getPairCode();
-            global.fetch(apiUrl(code, this.widgetId, 'config'), {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    data: payload,
-                    version: this.schemaVersion,
-                    skipHistory: !!opts.skipHistory
-                })
-            }).then(function (res) {
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                if (!opts.silentResult) self._fireSaveResult({ ok: true, cloud: true });
-            }).catch(function (err) {
-                console.warn('[NekoSync] 雲端寫入失敗（將維持本機設定）', err);
-                self._suppressNextRemote = false;
-                if (!opts.silentResult) self._fireSaveResult({ ok: false, cloud: true, error: err });
-            });
-        } else {
-            if (!opts.silentResult) this._fireSaveResult({ ok: true, cloud: false });
-        }
-
-        return payload;
-    };
-
-    NekoSync.prototype._pushHistoryLocal = function (data) {
-        try {
-            var raw = localStorage.getItem(this.historyKey);
-            var list = raw ? JSON.parse(raw) : [];
-            list.push({ data: data, savedAt: Date.now() });
-            while (list.length > HISTORY_LIMIT) list.shift();
-            localStorage.setItem(this.historyKey, JSON.stringify(list));
-        } catch (e) {}
-    };
-
-    NekoSync.prototype.listLocalHistory = function () {
-        try {
-            var raw = localStorage.getItem(this.historyKey);
-            var list = raw ? JSON.parse(raw) : [];
-            return list.slice().reverse();
-        } catch (e) { return []; }
-    };
-
-    NekoSync.prototype.listRemoteHistory = function () {
-        if (!syncServerConfigured()) return Promise.resolve([]);
-        var code = getPairCode();
-        return global.fetch(apiUrl(code, this.widgetId, 'history'))
-            .then(function (res) { return res.ok ? res.json() : []; })
-            .catch(function () { return []; });
-    };
-
-    NekoSync.prototype.restore = function (data) {
-        return this.save(data);
-    };
-
-    NekoSync.prototype.onChange = function (cb) {
-        this._changeCallbacks.push(cb);
-    };
-
-    NekoSync.prototype.connect = function () {
-        if (this._eventSource) {
-            this._eventSource.close();
-            this._eventSource = null;
-        }
-
-        if (!syncServerConfigured()) {
-            this._setStatus('local-only');
-            return;
-        }
-
-        var code = getPairCode();
-        var self = this;
-
-        this._setStatus('connecting');
-
-        var es;
-        try {
-            es = new global.EventSource(apiUrl(code, this.widgetId, 'stream'));
-        } catch (e) {
-            console.warn('[NekoSync] 無法建立 SSE 連線', e);
-            this._setStatus('error');
-            return;
-        }
-        this._eventSource = es;
-
-        es.addEventListener('open', function () {
-            self._setStatus('online');
+    function request(method, path, body) {
+        return fetch(apiBase + '/api/' + path, {
+            method,
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+            body: body === undefined ? undefined : JSON.stringify(body)
         });
+    }
 
-        es.addEventListener('update', function (evt) {
-            self._setStatus('online');
-            var val;
-            try { val = JSON.parse(evt.data); } catch (e) { return; }
-            if (!val || !val.data) return;
-            if (self._suppressNextRemote) {
-                self._suppressNextRemote = false;
+    class NekoSync {
+        constructor(widgetId, options = {}) {
+            this.widgetId = widgetId;
+            this.defaults = options.defaults || {};
+            this.schemaVersion = options.schemaVersion || 1;
+            this.role = options.role === 'output' ? 'output' : 'settings';
+            this.pairCode = options.pairCode || null;
+            this.status = 'local-only';
+            this.handlers = { change: [], status: [], presence: [], command: [], pair: [] };
+            this.revoked = false;
+            this.sent = [];
+            this.source = null;
+
+            this.isOwn = !this.pairCode || this.pairCode === storedPairCode();
+            const scope = PREFIX + widgetId + ':' + (this.isOwn ? '' : this.pairCode + ':');
+            this.scope = scope;
+            this.configKey = scope + 'config';
+            this.historyKey = scope + 'history';
+            this.unsyncedKey = scope + 'unsynced';
+
+            global.addEventListener('storage', (e) => {
+                if (this.isStale()) {
+                    const wasOpen = !!this.source || this.status !== 'local-only';
+                    this.disconnect();
+                    this.setStatus('local-only');
+                    if (wasOpen || e.key === PAIR_KEY || e.key === null) this.emit('pair');
+                    return;
+                }
+                if (e.key !== this.configKey || e.newValue === null || e.newValue === e.oldValue) return;
+                this.emit('change', this.load(), 'remote');
+            });
+        }
+
+        // 配對碼在其他分頁換掉之後，這裡拿的還是舊的，不能再讀寫自己的設定。
+        isStale() {
+            return this.isOwn && !!this.pairCode && storedPairCode() !== this.pairCode;
+        }
+
+        store(text) {
+            if (this.isStale()) return false;
+            if (!this.isOwn) keepForeign(this.scope);
+            return write(this.configKey, text);
+        }
+
+        on(name, handler) {
+            this.handlers[name].push(handler);
+            return this;
+        }
+
+        emit(name, ...args) {
+            for (const handler of this.handlers[name]) handler(...args);
+        }
+
+        setStatus(status) {
+            if (this.status === status) return;
+            this.status = status;
+            this.emit('status', status);
+        }
+
+        cloudEnabled() {
+            return !!apiBase && !!this.pairCode;
+        }
+
+        path(kind) {
+            return kind + '/' + this.pairCode + '/' + this.widgetId;
+        }
+
+        hasLocalData() {
+            return read(this.configKey) !== null;
+        }
+
+        load() {
+            return merge(this.defaults, parse(read(this.configKey)));
+        }
+
+        async pull() {
+            if (!this.cloudEnabled()) return this.load();
+            if (read(this.unsyncedKey) && this.hasLocalData()) {
+                await this.push(this.load(), true);
+                return this.load();
+            }
+            try {
+                const res = await request('GET', this.path('config'));
+                if (res.ok) {
+                    const body = await res.json();
+                    if (isObject(body.data)) this.store(JSON.stringify(body.data));
+                }
+            } catch (e) {
+                return this.load();
+            }
+            return this.load();
+        }
+
+        async save(data, options = {}) {
+            if (this.isStale()) return { ok: false, cloud: false, stale: true };
+            const payload = merge(this.defaults, data);
+            const text = JSON.stringify(payload);
+            const stored = this.store(text);
+            if (!options.skipHistory) this.pushLocalHistory(payload);
+            if (!this.cloudEnabled()) return { ok: stored, cloud: false };
+
+            markUnsynced(this.unsyncedKey);
+            const ok = await this.push(payload, options.skipHistory);
+            return { ok: ok || stored, cloud: ok, revoked: this.revoked };
+        }
+
+        async push(payload, skipHistory) {
+            this.sent.push(JSON.stringify(payload));
+            if (this.sent.length > 10) this.sent.shift();
+            const mark = read(this.unsyncedKey);
+            try {
+                const res = await request('PUT', this.path('config'), { data: payload, version: this.schemaVersion, skipHistory: !!skipHistory });
+                this.revoked = res.status === 410;
+                // 429、410 之後還要再傳：410 是配對碼換掉了，改用新的之後才傳得上去。
+                if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 410)) clearUnsynced(this.unsyncedKey, mark);
+                return res.ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        pushLocalHistory(data) {
+            const list = this.localHistory();
+            if (list.length && JSON.stringify(list[0].data) === JSON.stringify(data)) return;
+            write(this.historyKey, JSON.stringify([...list.reverse(), { data, savedAt: Date.now() }].slice(-HISTORY_LIMIT)));
+        }
+
+        localHistory() {
+            try {
+                const list = JSON.parse(read(this.historyKey));
+                return Array.isArray(list) ? list.filter((h) => h && isObject(h.data)).reverse() : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        async history() {
+            if (this.cloudEnabled()) {
+                try {
+                    const res = await request('GET', this.path('history'));
+                    const list = res.ok ? await res.json() : null;
+                    if (Array.isArray(list) && list.length) return list.filter((h) => h && isObject(h.data));
+                } catch (e) {
+                    return this.localHistory();
+                }
+            }
+            return this.localHistory();
+        }
+
+        async remove() {
+            for (const key of [this.configKey, this.historyKey, this.unsyncedKey]) remove(key);
+            if (this.cloudEnabled()) await request('DELETE', this.path('config')).catch(() => null);
+        }
+
+        connect() {
+            this.disconnect();
+            if (!this.cloudEnabled() || this.isStale()) {
+                this.setStatus('local-only');
                 return;
             }
-            var merged = {};
-            for (var k in self.defaults) merged[k] = self.defaults[k];
-            for (var k2 in val.data) merged[k2] = val.data[k2];
-            self.saveLocal(merged);
-            for (var i = 0; i < self._changeCallbacks.length; i++) {
-                try { self._changeCallbacks[i](merged, 'remote'); } catch (e) {}
+            this.setStatus('connecting');
+            const source = new EventSource(apiBase + '/api/' + this.path('stream') + '?role=' + this.role);
+            this.source = source;
+            source.addEventListener('open', () => {
+                this.setStatus('online');
+                if (read(this.unsyncedKey) && this.hasLocalData()) this.push(this.load(), true);
+            });
+            source.addEventListener('update', (e) => this.receive(parse(e.data)));
+            source.addEventListener('presence', (e) => this.emit('presence', parse(e.data) || {}));
+            source.addEventListener('command', (e) => this.emit('command', parse(e.data) || {}));
+            source.addEventListener('error', () => {
+                this.setStatus('offline');
+                if (source.readyState !== EventSource.CLOSED || this.source !== source) return;
+                setTimeout(() => {
+                    if (this.source === source) this.connect();
+                }, 15000 + Math.random() * 15000);
+            });
+        }
+
+        receive(message) {
+            if (!message || !isObject(message.data) || this.isStale()) return;
+            const text = JSON.stringify(message.data);
+            const echo = this.sent.indexOf(text);
+            if (echo !== -1) {
+                this.sent.splice(0, echo + 1);
+                return;
             }
-        });
+            if (read(this.unsyncedKey)) return;
+            if (text === read(this.configKey)) return;
+            const stored = this.store(text);
+            this.emit('change', stored ? this.load() : merge(this.defaults, message.data), 'remote');
+        }
 
-        es.addEventListener('error', function () {
-            self._setStatus(es.readyState === global.EventSource.CONNECTING ? 'offline' : 'error');
-        });
-    };
+        async command(type) {
+            if (!this.cloudEnabled()) return false;
+            return request('POST', this.path('command'), { type }).then((r) => r.ok, () => false);
+        }
 
-    NekoSync.prototype._applyUrlPairCodeIfPresent = function () {
+        disconnect() {
+            if (this.source) this.source.close();
+            this.source = null;
+        }
+    }
+
+    function localWidgets() {
+        const out = {};
         try {
-            var params = new URLSearchParams(window.location.search);
-            var fromUrl = params.get('pair');
-            if (fromUrl && fromUrl.trim()) {
-                setPairCode(fromUrl.trim());
+            for (let i = 0; i < localStorage.length; i++) {
+                const m = /^nekolive:([a-zA-Z0-9_-]+):config$/.exec(localStorage.key(i));
+                const data = m && parse(read(localStorage.key(i)));
+                if (data) out[m[1]] = { data, version: 1 };
             }
-        } catch (e) {}
-    };
-
-    NekoSync.prototype.init = function () {
-        this._applyUrlPairCodeIfPresent();
-        this.connect();
-        return this.loadLocal();
-    };
-
-    NekoSync.prototype.buildObsSourceUrl = function (extraParams) {
-        var url = new URL(window.location.origin + window.location.pathname);
-        url.searchParams.set('obs', '1');
-        url.searchParams.set('pair', this.getPairCode());
-        if (extraParams) {
-            for (var k in extraParams) url.searchParams.set(k, extraParams[k]);
+        } catch (e) {
+            return out;
         }
-        return url.toString();
-    };
+        return out;
+    }
 
-    NekoSync.prototype.migrateFromLegacyIfEmpty = function (legacyData) {
-        if (!legacyData) return false;
-        var hasAny = false;
-        for (var k in legacyData) { hasAny = true; break; }
-        if (!hasAny) return false;
-        if (!this.hasLocalData()) {
-            this.save(legacyData, { skipHistory: true, silentResult: true });
+    function pendingMove() {
+        const move = parse(read(MOVE_KEY));
+        return move && move.from === storedPairCode() && PAIR_RE.test(move.to) ? move.to : null;
+    }
+
+    async function pairWidgets(code) {
+        const res = await request('GET', 'pair/' + code);
+        if (res.ok) return (await res.json()).widgets;
+        if (res.status === 404 || res.status === 410) return null;
+        throw new Error('HTTP ' + res.status);
+    }
+
+    async function revokePair(code) {
+        const res = await request('DELETE', 'pair/' + code + '?revoke=1');
+        if (!res.ok && res.status !== 404) throw new Error('HTTP ' + res.status);
+    }
+
+    async function movePair(from, to) {
+        const res = await request('POST', 'pair/' + from + '/move', { to });
+        // 410：上次已經搬完，只是沒收到回應，或是在別的地方作廢了。
+        if (res.ok || res.status === 410) return;
+        const reason = (await res.json().catch(() => ({}))).error;
+        if (res.status === 409) remove(MOVE_KEY);
+        if (res.status !== 404) throw new Error('HTTP ' + res.status);
+        if (reason !== 'pair_not_found') {
+            // 還沒更新的同步伺服器沒有 move，一份一份搬。
+            const widgets = await pairWidgets(from) || {};
+            for (const id of Object.keys(widgets)) {
+                const saved = await request('PUT', 'config/' + to + '/' + id, { data: widgets[id].data, version: widgets[id].version });
+                if (!saved.ok) throw new Error('HTTP ' + saved.status);
+            }
+        }
+        // 雲端還沒有資料的配對碼也要作廢，不然拿到的人可以搶先用它存設定。
+        await revokePair(from);
+    }
+
+    // 改用搬好的配對碼，再把雲端沒有的設定傳上去。
+    async function adoptPair(code) {
+        const cloud = await pairWidgets(code) || {};
+        // 等回應的時候，別的分頁可能已經換好了，或是使用者改用了別組。
+        if (storedPairCode() === code) return code;
+        if (pendingMove() !== code) throw new Error('changed');
+        const waiting = Object.keys(localWidgets()).filter((id) => read(PREFIX + id + ':unsynced') || !Object.hasOwn(cloud, id));
+        if (!store.setPairCode(code)) throw new Error('storage');
+        // 還沒傳上去的先記著，這次失敗的話，下次開那個小工具會再傳。
+        waiting.forEach((id) => markUnsynced(PREFIX + id + ':unsynced'));
+        for (const id of waiting) {
+            const data = parse(read(PREFIX + id + ':config'));
+            if (storedPairCode() !== code) break;
+            const mark = read(PREFIX + id + ':unsynced');
+            if (!data || !mark) continue;
+            const saved = await request('PUT', 'config/' + code + '/' + id, { data, version: 1 }).catch(() => null);
+            if (!saved || !saved.ok) break;
+            clearUnsynced(PREFIX + id + ':unsynced', mark);
+        }
+        return code;
+    }
+
+    const store = {
+        newPairCode,
+        storedPairCode,
+        ensurePairCode,
+        urlPairCode,
+        cloudConfigured: () => !!apiBase,
+        isPairCode: (code) => PAIR_RE.test(code),
+        isWeakPairCode: (code) => !!code && code.length < STRONG_PAIR_LENGTH,
+        async checkPairCode(code) {
+            if (!PAIR_RE.test(code)) return '配對碼格式不正確';
+            if (!apiBase) return '';
+            try {
+                const { status } = await request('GET', 'pair/' + code);
+                if (status === 410) return '這組配對碼已經作廢，請到原本的裝置複製新的配對碼';
+                if (status === 404 && code.length < STRONG_PAIR_LENGTH) return '查不到這組配對碼，請檢查有沒有打錯';
+                return status === 200 || status === 404 ? '' : '現在無法確認配對碼，請稍後再試';
+            } catch (e) {
+                return '雲端連不上，請稍後再試';
+            }
+        },
+        setPairCode(code) {
+            if (!PAIR_RE.test(code) || !write(PAIR_KEY, code)) return false;
+            const keys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                if (/^nekolive:.+:unsynced$/.test(localStorage.key(i))) keys.push(localStorage.key(i));
+            }
+            keys.forEach(remove);
+            remove(MOVE_KEY);
             return true;
-        }
-        return false;
-    };
-
-    NekoSync.prototype.exportToFile = function () {
-        var data = this.loadLocal();
-        var payload = {
-            widget: this.widgetId,
-            version: this.schemaVersion,
-            exportedAt: new Date().toISOString(),
-            data: data
-        };
-        var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = this.widgetId + '-settings-' + Date.now() + '.json';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    };
-
-    NekoSync.prototype.importFromFile = function (file) {
-        var self = this;
-        return file.text().then(function (text) {
-            var parsed = JSON.parse(text);
-            if (parsed.widget && parsed.widget !== self.widgetId) {
-                console.warn('[NekoSync] 匯入的設定檔是給「' + parsed.widget + '」用的，目前小工具是「' + self.widgetId + '」，仍會嘗試套用共同欄位。');
+        },
+        async exportAll() {
+            const widgets = localWidgets();
+            const pair = storedPairCode();
+            if (apiBase && pair) Object.assign(widgets, await pairWidgets(pair));
+            return widgets;
+        },
+        async importAll(widgets) {
+            const pair = ensurePairCode();
+            let count = 0;
+            let notUploaded = 0;
+            for (const id of Object.keys(widgets)) {
+                if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}$/.test(id) || !isObject(widgets[id]) || !isWidgetData(widgets[id].data)) continue;
+                const result = await new NekoSync(id, { pairCode: pair, schemaVersion: widgets[id].version }).save(widgets[id].data);
+                if (result.ok) count++;
+                if (result.ok && apiBase && !result.cloud) notUploaded++;
             }
-            var data = parsed.data || parsed;
-            return self.save(data);
-        });
+            return { count, notUploaded };
+        },
+        async regeneratePair() {
+            const old = storedPairCode();
+            const code = pendingMove() || newPairCode();
+            if (!apiBase || !old) {
+                store.setPairCode(code);
+                return code;
+            }
+            // 先記下新的配對碼：搬完之後沒收到回應或分頁被關掉，還找得回來。
+            if (!write(MOVE_KEY, JSON.stringify({ from: old, to: code, at: Date.now() }))) throw new Error('storage');
+            await movePair(old, code);
+            return adoptPair(code);
+        },
+        // 上次換配對碼沒做完，雲端卻已經搬過去了，就接著用新的。沒有要接的回傳 null。
+        async resumeMove() {
+            const code = apiBase && pendingMove();
+            if (!code) return null;
+            try {
+                const { ok, status } = await request('GET', 'pair/' + storedPairCode());
+                if (ok) {
+                    // 剛開始搬的可能還沒搬完，不能把新的配對碼忘掉。
+                    if (Date.now() - parse(read(MOVE_KEY)).at > 10 * 60 * 1000) remove(MOVE_KEY);
+                } else if ((status === 410 || status === 404) && await pairWidgets(code)) return await adoptPair(code);
+            } catch (e) {
+                return null;
+            }
+            return null;
+        },
+        async clearAll() {
+            const pair = storedPairCode();
+            if (apiBase && pair) await revokePair(pair);
+            Object.keys(localStorage).filter((key) => key.startsWith(PREFIX)).forEach(remove);
+        }
     };
 
     global.NekoSync = NekoSync;
-
-    global.NekoMask = {
-        attach: function (inputEl, toggleBtn) {
-            if (!inputEl || !toggleBtn) return;
-            inputEl.type = 'password';
-            inputEl.setAttribute('autocomplete', 'off');
-            toggleBtn.textContent = '顯示';
-            toggleBtn.addEventListener('click', function () {
-                var showing = inputEl.type === 'text';
-                inputEl.type = showing ? 'password' : 'text';
-                toggleBtn.textContent = showing ? '顯示' : '隱藏';
-            });
-        }
-    };
+    global.NekoStore = store;
 })(window);

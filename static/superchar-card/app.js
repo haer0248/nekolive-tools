@@ -1,7 +1,7 @@
-
 (function () {
     'use strict';
 
+    const { toast, confirm, saveBlob } = window.NekoUI;
     const STORAGE_KEY = 'nekolive-superchat-card';
     const FONT = '"Noto Sans TC", "Microsoft JhengHei", sans-serif';
     const LH = 1.4;
@@ -81,7 +81,7 @@
         return unit + fmt(tier.min[k]) + ' ~ ' + fmt(list[idx + 1].min[k] - 1);
     }
 
-    const el = id => document.getElementById(id);
+    const el = (id) => document.getElementById(id);
     const canvas = el('preview');
     const ctx = canvas.getContext('2d');
 
@@ -117,69 +117,63 @@
         padding: 0
     };
 
-    let state = Object.assign({}, DEFAULTS);
+    const TEXT_MAX = { name: 60, amount: 40, currency: 8, comment: 5000 };
+    const LIMITS = { width: [200, 1600], radius: [0, 60], padding: [0, 200] };
+    const CHOICES = {
+        style: ['1', '2'],
+        avatarMode: ['default', 'upload', 'none'],
+        source: ['youtube', 'platform'],
+        base: ['twd', 'usd', 'jpy'],
+        colorMode: ['auto', 'tier', 'custom'],
+        scale: ['1', '2', '3', '4'],
+        bgMode: ['transparent', 'color']
+    };
+    const COLOR_KEYS = ['head1', 'head2', 'body1', 'body2', 'text', 'outline', 'bgColor'];
+    const SWITCH_KEYS = ['showName', 'showAmount', 'comma', 'autoWidth', 'useOutline'];
+
+    const fieldOf = (key) => el('f' + key[0].toUpperCase() + key.slice(1));
+
+    let state = { ...DEFAULTS };
 
     function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
 
+    function clean(raw) {
+        const out = { ...DEFAULTS };
+        if (!raw || typeof raw !== 'object') return out;
+        const has = (key) => Object.hasOwn(raw, key);
+        for (const key of Object.keys(TEXT_MAX)) {
+            if (has(key) && ['string', 'number'].includes(typeof raw[key])) out[key] = String(raw[key]).slice(0, TEXT_MAX[key]);
+        }
+        for (const key of Object.keys(CHOICES)) {
+            if (has(key) && CHOICES[key].includes(String(raw[key]))) out[key] = String(raw[key]);
+        }
+        for (const key of COLOR_KEYS) {
+            if (has(key) && /^#[0-9a-f]{6}$/i.test(raw[key])) out[key] = raw[key];
+        }
+        for (const key of SWITCH_KEYS) {
+            if (has(key) && typeof raw[key] === 'boolean') out[key] = raw[key];
+        }
+        for (const key of Object.keys(LIMITS)) {
+            const value = parseFloat(raw[key]);
+            if (has(key) && Number.isFinite(value)) out[key] = clamp(value, ...LIMITS[key]);
+        }
+        if (parseFloat(out.amount) < 0) out.amount = '0';
+        const tiers = SOURCES[out.source].tiers;
+        const tier = has('tierKey') && tiers.find((t) => t.key === raw.tierKey);
+        out.tierKey = tier ? tier.key : autoTier(out.amount, out.source, out.base).key;
+        return out;
+    }
+
     function readForm() {
-        return {
-            style: el('fStyle').value,
-            name: el('fName').value,
-            amount: el('fAmount').value,
-            currency: el('fCurrency').value,
-            comment: el('fComment').value,
-            avatarMode: el('fAvatarMode').value,
-            showName: el('fShowName').checked,
-            showAmount: el('fShowAmount').checked,
-            comma: el('fComma').checked,
-            autoWidth: el('fAutoWidth').checked,
-            width: clamp(Number(el('fWidth').value) || 440, 200, 1600),
-            radius: clamp(Number(el('fRadius').value) || 0, 0, 60),
-            source: el('fSource').value,
-            base: el('fBase').value,
-            colorMode: document.querySelector('input[name="colorMode"]:checked').value,
-            tierKey: state.tierKey,
-            head1: el('fHead1').value,
-            head2: el('fHead2').value,
-            body1: el('fBody1').value,
-            body2: el('fBody2').value,
-            text: el('fText').value,
-            outline: el('fOutline').value,
-            useOutline: el('fUseOutline').checked,
-            scale: el('fScale').value,
-            bgMode: el('fBgMode').value,
-            bgColor: el('fBgColor').value,
-            padding: clamp(Number(el('fPadding').value) || 0, 0, 200)
-        };
+        const raw = { colorMode: state.colorMode, tierKey: state.tierKey };
+        for (const key of [...Object.keys(TEXT_MAX), ...Object.keys(LIMITS), ...COLOR_KEYS, 'style', 'avatarMode', 'source', 'base', 'scale', 'bgMode']) raw[key] = fieldOf(key).value;
+        for (const key of SWITCH_KEYS) raw[key] = fieldOf(key).checked;
+        return clean(raw);
     }
 
     function writeForm(s) {
-        el('fStyle').value = s.style;
-        el('fName').value = s.name;
-        el('fAmount').value = s.amount;
-        el('fCurrency').value = s.currency;
-        el('fComment').value = s.comment;
-        el('fAvatarMode').value = s.avatarMode === 'upload' ? 'default' : s.avatarMode;
-        el('fShowName').checked = s.showName;
-        el('fShowAmount').checked = s.showAmount;
-        el('fComma').checked = s.comma;
-        el('fAutoWidth').checked = s.autoWidth;
-        el('fWidth').value = s.width;
-        el('fRadius').value = s.radius;
-        el('fSource').value = s.source;
-        el('fBase').value = s.base;
-        document.querySelectorAll('input[name="colorMode"]').forEach(r => { r.checked = (r.value === s.colorMode); });
-        el('fHead1').value = s.head1;
-        el('fHead2').value = s.head2;
-        el('fBody1').value = s.body1;
-        el('fBody2').value = s.body2;
-        el('fText').value = s.text;
-        el('fOutline').value = s.outline;
-        el('fUseOutline').checked = s.useOutline;
-        el('fScale').value = s.scale;
-        el('fBgMode').value = s.bgMode;
-        el('fBgColor').value = s.bgColor;
-        el('fPadding').value = s.padding;
+        for (const key of [...Object.keys(TEXT_MAX), ...Object.keys(LIMITS), ...COLOR_KEYS, 'style', 'avatarMode', 'source', 'base', 'scale', 'bgMode']) fieldOf(key).value = s[key];
+        for (const key of SWITCH_KEYS) fieldOf(key).checked = s[key];
     }
 
     function currentPalette(s) {
@@ -259,13 +253,24 @@
         const lines = [];
         let cur = '';
         const pushHardBreaks = () => {
-            while (c.measureText(cur).width > maxWidth && Array.from(cur).length > 1) {
-                const chars = Array.from(cur);
-                let cut = chars.length - 1;
-                while (cut > 1 && c.measureText(chars.slice(0, cut).join('')).width > maxWidth) cut--;
-                lines.push(chars.slice(0, cut).join(''));
-                cur = chars.slice(cut).join('');
+            const chars = Array.from(cur);
+            const fits = (from, to) => c.measureText(chars.slice(from, to).join('')).width <= maxWidth;
+            let start = 0;
+            while (start < chars.length - 1) {
+                let end = start + 1;
+                let step = 1;
+                while (end + step <= chars.length && fits(start, end + step)) {
+                    end += step;
+                    step *= 2;
+                }
+                for (; step >= 1; step = Math.floor(step / 2)) {
+                    if (end + step <= chars.length && fits(start, end + step)) end += step;
+                }
+                if (end >= chars.length) break;
+                lines.push(chars.slice(start, end).join(''));
+                start = end;
             }
+            cur = chars.slice(start).join('');
         };
 
         for (const t of tokens) {
@@ -535,221 +540,193 @@
         c.restore();
     }
 
-    let toastTimer = null;
-    function toast(msg) {
-        el('toast').textContent = msg;
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { el('toast').textContent = ''; }, 3000);
+    function paintSwatch(node, tier) {
+        node.children[0].style.background = cssFill(tier.head);
+        node.children[1].style.background = cssFill(tier.body);
     }
 
-    function paintSwatch(node, tier) {
-        const halves = node.querySelectorAll('span');
-        halves[0].style.background = cssFill(tier.head);
-        halves[1].style.background = cssFill(tier.body);
-    }
+    let gridKey = '';
 
     function buildTierGrid(source, base) {
-        const grid = el('tierGrid');
-        grid.textContent = '';
-        SOURCES[source].tiers.forEach(t => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'sc-tier';
-            btn.dataset.key = t.key;
-
-            const bar = document.createElement('span');
-            bar.className = 'sc-swatch';
-            bar.appendChild(document.createElement('span'));
-            bar.appendChild(document.createElement('span'));
-            paintSwatch(bar, t);
-
-            const text = document.createElement('span');
-            text.className = 'sc-tier-text';
-            const b = document.createElement('b');
-            b.textContent = t.name;
-            text.appendChild(b);
-            text.appendChild(document.createTextNode(tierRange(t, source, base)));
-
-            btn.appendChild(bar);
-            btn.appendChild(text);
-            btn.addEventListener('click', () => {
-                state.tierKey = t.key;
-                el('fHead1').value = t.head.stops[0].color;
-                el('fHead2').value = t.head.stops[t.head.stops.length - 1].color;
-                el('fBody1').value = t.body.stops[0].color;
-                el('fBody2').value = t.body.stops[t.body.stops.length - 1].color;
-                update();
-            });
-            grid.appendChild(btn);
-        });
+        const key = source + ':' + baseFor(source, base);
+        if (key === gridKey) return;
+        gridKey = key;
+        const make = window.NekoUI.el;
+        el('tierGrid').replaceChildren(...SOURCES[source].tiers.map((t) => {
+            const swatch = make('span', { class: 'sc-swatch', 'aria-hidden': 'true' }, make('span'), make('span'));
+            paintSwatch(swatch, t);
+            return make('button', { class: 'sc-tier', type: 'button', 'data-key': t.key, onclick: () => pickTier(t) },
+                swatch, make('span', { class: 'sc-tier-text' }, make('b', null, t.name), tierRange(t, source, base)));
+        }));
     }
 
-    let gridSource = null;
-    let gridBase = null;
-
-    function syncVisibility(s) {
-        el('autoBox').classList.toggle('hidden', s.colorMode !== 'auto');
-        el('tierBox').classList.toggle('hidden', s.colorMode !== 'tier');
-        el('customBox').classList.toggle('hidden', s.colorMode !== 'custom');
-        el('bodyColorRow').classList.toggle('hidden', s.style === '2');
-        el('baseBox').classList.toggle('hidden', !SOURCES[s.source].bases);
-        el('fAvatarFile').classList.toggle('hidden', s.avatarMode !== 'upload');
-        el('widthLabel').textContent = s.autoWidth ? '最大寬度 (px)' : '卡片寬度 (px)';
-        el('widthHint').textContent = s.autoWidth
-            ? '卡片會依內容長度自己撐開，最寬不超過這個數字，超過就換行。'
-            : '固定用這個寬度，不隨內容變動。最窄 200px。';
-
-        const base = baseFor(s.source, s.base);
-        if (gridSource !== s.source || gridBase !== base) {
-            gridSource = s.source;
-            gridBase = base;
-            if (!SOURCES[s.source].tiers.some(t => t.key === state.tierKey)) {
-                state.tierKey = autoTier(s.amount, s.source, s.base).key;
-            }
-            buildTierGrid(s.source, s.base);
-        }
-
-        if (s.colorMode === 'auto') {
-            const t = autoTier(s.amount, s.source, s.base);
-            paintSwatch(el('autoChip'), t);
-            el('autoText').textContent = '目前色階：' + t.name + '（' + tierRange(t, s.source, s.base) + '）';
-            el('autoHint').textContent = s.source === 'youtube'
-                ? 'YouTube 超級留言的原始配色，深色是標題底、淺色是留言底。台幣級距是美金的 15 倍。'
-                : '平台 ChatList 小工具內建的漸層色階，門檻以新台幣為準。最低階是天藍，藍色小工具不會自動套用，要用請切到「指定色階」。';
-        }
-        document.querySelectorAll('.sc-tier').forEach(b => {
-            b.classList.toggle('selected', b.dataset.key === s.tierKey);
-        });
+    function pickTier(t) {
+        state.tierKey = t.key;
+        el('fHead1').value = t.head.stops[0].color;
+        el('fHead2').value = t.head.stops.at(-1).color;
+        el('fBody1').value = t.body.stops[0].color;
+        el('fBody2').value = t.body.stops.at(-1).color;
+        update();
     }
 
-    function update(save) {
-        state = readForm();
-        syncVisibility(state);
+    function paintForm(s) {
+        el('autoBox').hidden = s.colorMode !== 'auto';
+        el('tierBox').hidden = s.colorMode !== 'tier';
+        el('customBox').hidden = s.colorMode !== 'custom';
+        el('baseBox').hidden = !SOURCES[s.source].bases;
+        el('avatarBox').hidden = s.avatarMode !== 'upload';
+        el('bgColorBox').hidden = s.bgMode !== 'color';
+        document.querySelectorAll('[data-body-color]').forEach((n) => { n.hidden = s.style === '2'; });
+        document.querySelectorAll('#colorMode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === s.colorMode)));
+        el('widthLabel').textContent = s.autoWidth ? '最大寬度（px）' : '卡片寬度（px）';
+        el('widthHint').textContent = s.autoWidth ? '超過這個寬度就換行，最窄 200。' : '固定用這個寬度，最窄 200。';
+
+        buildTierGrid(s.source, s.base);
+        document.querySelectorAll('.sc-tier').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === s.tierKey)));
+
+        const tier = autoTier(s.amount, s.source, s.base);
+        paintSwatch(el('autoChip'), tier);
+        el('autoText').textContent = tier.name + '（' + tierRange(tier, s.source, s.base) + '）';
+        el('autoHint').textContent = s.source === 'youtube'
+            ? '深色是標題底色，淺色是留言底色。台幣級距是美金的 15 倍。'
+            : '門檻以新台幣為準。最低的藍色不會自動套用，要用請選「指定色階」。';
+    }
+
+    function paint() {
         render(canvas, state, Number(state.scale));
-        el('metaSize').textContent = canvas.width + ' × ' + canvas.height + ' px（' + state.scale + 'x）';
-        const pal = currentPalette(state);
-        el('metaTier').textContent = pal.key === 'custom' ? '自訂' : pal.name + '／' + pal.key;
-        if (save !== false) persist();
+        el('metaSize').textContent = canvas.width + ' × ' + canvas.height + ' px';
+        el('metaTier').textContent = '色階：' + currentPalette(state).name;
+    }
+
+    function update() {
+        state = readForm();
+        paintForm(state);
+        paint();
+        persist();
+    }
+
+    function show(next) {
+        state = next;
+        writeForm(state);
+        paintForm(state);
+        paint();
     }
 
     function persist() {
         try {
-            const copy = Object.assign({}, state);
-            copy.avatarMode = copy.avatarMode === 'upload' ? 'default' : copy.avatarMode;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
-        } catch (e) { /* 無痕模式等情況直接略過 */ }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, avatarMode: state.avatarMode === 'upload' ? 'default' : state.avatarMode }));
+        } catch (e) {
+            return;
+        }
     }
 
     function restore() {
         let saved = null;
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (raw) saved = JSON.parse(raw);
-        } catch (e) { saved = null; }
-        state = Object.assign({}, DEFAULTS, saved || {});
-        if (!SOURCES[state.source]) state.source = DEFAULTS.source;
-        if (!BASE_LABEL[state.base]) state.base = DEFAULTS.base;
-        if (!SOURCES[state.source].tiers.some(t => t.key === state.tierKey)) {
-            state.tierKey = SOURCES[state.source].tiers[0].key;
+            saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        } catch (e) {
+            saved = null;
         }
-        writeForm(state);
+        const next = clean(saved);
+        if (next.avatarMode === 'upload') next.avatarMode = 'default';
+        return next;
     }
 
     function fileName() {
-        const name = (state.name || '匿名').replace(/[\\/:*?"<>|]/g, '_').slice(0, 20);
-        return 'superchat-' + name + '-' + String(state.amount || '0') + '.png';
+        const safe = (value, max) => Array.from(value.replace(/[\\/:*?"<>|\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '_')).slice(0, max).join('');
+        return 'superchat-' + (safe(state.name.trim(), 20) || '匿名') + '-' + (safe(state.amount, 20) || '0') + '.png';
     }
 
-    function exportCanvas() {
+    function loadFonts(text) {
+        const fonts = ['400 15px "Noto Sans TC"', '900 15px "Noto Sans TC"', '900 14px "Noto Sans TC"'];
+        return Promise.race([
+            Promise.all(fonts.map((f) => document.fonts.load(f, text).catch(() => null))),
+            new Promise((resolve) => { setTimeout(resolve, 5000); })
+        ]);
+    }
+
+    async function makeImage() {
+        const s = { ...state };
+        await loadFonts(s.name + s.amount + s.currency + s.comment + '匿名0123456789,');
         const off = document.createElement('canvas');
-        render(off, state, Number(state.scale));
-        return off;
+        render(off, s, Number(s.scale));
+        const blob = await new Promise((resolve) => { off.toBlob(resolve, 'image/png'); });
+        if (!blob) throw new Error('empty image');
+        return blob;
     }
 
-    el('btnDownload').addEventListener('click', () => {
-        exportCanvas().toBlob(blob => {
-            if (!blob) { toast('圖片產生失敗，請再試一次。'); return; }
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName();
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            toast('已下載 ' + fileName());
-        }, 'image/png');
-    });
-
-    el('btnCopy').addEventListener('click', async () => {
-        if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-            toast('這個瀏覽器不支援複製圖片，請改用下載。');
-            return;
-        }
+    async function busy(button, task, failed) {
+        button.disabled = true;
         try {
-            const off = exportCanvas();
-            const blob = await new Promise(res => off.toBlob(res, 'image/png'));
-            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-            toast('已複製到剪貼簿。');
+            await task();
         } catch (e) {
-            toast('複製失敗：' + e.message);
+            toast(failed, 'error');
         }
-    });
+        button.disabled = false;
+    }
 
-    el('btnReset').addEventListener('click', () => {
-        if (!confirm('要把所有設定回復成預設值嗎？')) return;
+    el('btnDownload').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+        const name = fileName();
+        if (await saveBlob(name, await makeImage())) toast('已下載 ' + name);
+    }, '圖片產生失敗，請把倍率或尺寸調小再試一次'));
+
+    el('btnCopy').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': await makeImage() })]);
+        toast('已複製圖片');
+    }, '這個瀏覽器不能複製圖片，請改用下載'));
+
+    function clearAvatar() {
         avatarImage = null;
         el('fAvatarFile').value = '';
-        state = Object.assign({}, DEFAULTS);
-        writeForm(state);
-        update();
-        toast('已重設。');
+    }
+
+    el('btnReset').addEventListener('click', async () => {
+        const ok = await confirm({ title: '重設所有設定？', message: '內容、顏色和尺寸都會改回預設值。', confirmLabel: '重設', danger: true });
+        if (!ok) return;
+        clearAvatar();
+        show(clean(null));
+        persist();
+        toast('已重設');
     });
 
-    el('fAvatarFile').addEventListener('change', e => {
-        const file = e.target.files && e.target.files[0];
+    el('fAvatarFile').addEventListener('change', (e) => {
+        const file = e.target.files[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = ev => {
-            const img = new Image();
-            img.onload = () => { avatarImage = img; update(); };
-            img.onerror = () => { toast('這張圖片讀不起來，換一張試試。'); };
-            img.src = ev.target.result;
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            if (state.avatarMode !== 'upload') return;
+            avatarImage = img;
+            paint();
         };
-        reader.readAsDataURL(file);
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            toast('這張圖片讀不起來，請換一張', 'error');
+        };
+        img.src = url;
     });
 
     el('fAvatarMode').addEventListener('change', () => {
-        if (el('fAvatarMode').value !== 'upload') {
-            avatarImage = null;
-            el('fAvatarFile').value = '';
+        if (el('fAvatarMode').value !== 'upload') clearAvatar();
+    });
+    el('fStyle').addEventListener('change', () => { el('fRadius').value = el('fStyle').value === '2' ? 12 : 4; });
+    document.querySelectorAll('#colorMode button').forEach((b) => b.addEventListener('click', () => {
+        state.colorMode = b.dataset.value;
+        update();
+    }));
+
+    const main = document.querySelector('.tool-main');
+    main.addEventListener('input', (e) => { if (e.target.type !== 'file') update(); });
+    main.addEventListener('change', (e) => {
+        if (e.target.type === 'file') return;
+        update();
+        for (const key of Object.keys(LIMITS)) {
+            if (e.target === fieldOf(key)) e.target.value = state[key];
         }
-        update();
     });
 
-    el('fStyle').addEventListener('change', () => {
-        el('fRadius').value = el('fStyle').value === '2' ? 12 : 4;
-        update();
-    });
-
-    ['fName', 'fAmount', 'fCurrency', 'fComment', 'fWidth', 'fRadius', 'fPadding'].forEach(id => {
-        el(id).addEventListener('input', () => update());
-    });
-    ['fShowName', 'fShowAmount', 'fComma', 'fUseOutline', 'fAutoWidth', 'fScale', 'fBgMode', 'fBgColor',
-        'fSource', 'fBase', 'fHead1', 'fHead2', 'fBody1', 'fBody2', 'fText', 'fOutline'].forEach(id => {
-            el(id).addEventListener('input', () => update());
-            el(id).addEventListener('change', () => update());
-        });
-    document.querySelectorAll('input[name="colorMode"]').forEach(r => {
-        r.addEventListener('change', () => update());
-    });
-
-    restore();
-    update(false);
-
-    const needed = ['400 15px "Noto Sans TC"', '900 15px "Noto Sans TC"', '900 14px "Noto Sans TC"'];
-    Promise.all(needed.map(f => document.fonts.load(f).catch(() => null)))
-        .then(() => document.fonts.ready)
-        .catch(() => null)
-        .then(() => update(false));
+    show(restore());
+    document.fonts.addEventListener('loadingdone', paint);
+    loadFonts('匿名').then(paint);
 })();

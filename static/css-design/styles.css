@@ -1,6 +1,5 @@
-@import url(https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Noto+Sans+TC:wght@100..900&display=swap);
-
-:root {
+:root,
+:host {
     --bg-primary: #0a0a0a;
     --bg-secondary: #121212;
     --bg-tertiary: #1a1a1a;
@@ -28,8 +27,6 @@
     --info-border: #3b82f6;
     --font-sans: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', 'Courier New', monospace;
-    --sidebar-width: 240px;
-    --topbar-height: 52px;
 }
 
 * {
@@ -38,17 +35,13 @@
     padding: 0;
 }
 
-html {
-    scroll-behavior: smooth;
-}
-
-body {
+body,
+:host {
     font-family: var(--font-sans);
     background-color: var(--bg-primary);
     color: var(--text-primary);
     line-height: 1.6;
     font-size: 14px;
-    min-height: 100vh;
 }
 
 code,
@@ -62,153 +55,6 @@ textarea,
 select,
 option {
     font-family: var(--font-sans);
-}
-
-.topbar {
-    display: none;
-    height: var(--topbar-height);
-    background-color: var(--bg-secondary);
-    border-bottom: 1px solid var(--border);
-    align-items: center;
-    padding: 0 16px;
-    position: sticky;
-    top: 0;
-    z-index: 30;
-}
-
-.hamburger {
-    background: none;
-    border: none;
-    color: var(--text-primary);
-    font-size: 22px;
-    cursor: pointer;
-    padding: 4px 8px;
-    line-height: 1;
-    margin-right: 12px;
-}
-
-.hamburger:hover {
-    color: var(--accent);
-}
-
-.topbar-title {
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--accent);
-}
-
-.layout {
-    display: flex;
-    min-height: 100vh;
-}
-
-.sidebar {
-    width: var(--sidebar-width);
-    background-color: var(--bg-secondary);
-    border-right: 1px solid var(--border);
-    padding: 24px 0;
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    overflow-y: auto;
-    flex-shrink: 0;
-    transition: transform 0.25s ease;
-}
-
-.sidebar-brand {
-    padding: 0 24px 24px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 16px;
-}
-
-.sidebar-brand h1 {
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--accent);
-}
-
-.sidebar-brand p {
-    font-size: 11px;
-    color: var(--text-muted);
-    margin-top: 4px;
-}
-
-.sidebar-nav {
-    list-style: none;
-}
-
-.sidebar-nav a {
-    display: block;
-    padding: 10px 24px;
-    color: var(--text-secondary);
-    text-decoration: none;
-    font-size: 13px;
-    border-left: 2px solid transparent;
-    transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-}
-
-.sidebar-nav a:hover {
-    background-color: var(--bg-tertiary);
-    color: var(--text-primary);
-}
-
-.sidebar-nav a.active {
-    color: var(--accent);
-    border-left-color: var(--accent);
-    background-color: var(--accent-dim);
-}
-
-.sidebar-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background-color: var(--bg-overlay);
-    z-index: 40;
-    opacity: 0;
-    transition: opacity 0.25s ease;
-}
-
-.sidebar-overlay.show {
-    display: block;
-    opacity: 1;
-}
-
-.main {
-    flex: 1;
-    padding: 32px 40px;
-    max-width: 100%;
-    overflow-x: hidden;
-    min-width: 0;
-}
-
-.page-header {
-    margin-bottom: 32px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--border);
-}
-
-.page-header h2 {
-    font-size: 24px;
-    font-weight: 700;
-    margin-bottom: 4px;
-}
-
-.page-header p {
-    color: var(--text-secondary);
-    font-size: 13px;
-}
-
-section {
-    margin-bottom: 48px;
-}
-
-.section-title {
-    font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 16px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
-    color: var(--accent);
 }
 
 .card-grid {
@@ -599,38 +445,8 @@ tr:last-child td {
 }
 
 @media (max-width: 768px) {
-    :root {
-        --sidebar-width: 260px;
-    }
-
-    .topbar {
-        display: flex;
-    }
-
-    .sidebar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        z-index: 50;
-        transform: translateX(-100%);
-        box-shadow: 4px 0 16px rgba(0, 0, 0, 0.5);
-    }
-
-    .sidebar.open {
-        transform: translateX(0);
-    }
-
-    .main {
-        padding: 20px;
-        width: 100%;
-    }
-
     .two-col {
         grid-template-columns: 1fr;
-    }
-
-    .page-header h2 {
-        font-size: 20px;
     }
 }
 
@@ -649,20 +465,6 @@ tr:last-child td {
 
 ::-webkit-scrollbar-thumb:hover {
     background: var(--text-muted);
-}
-
-footer {
-    margin-top: 64px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
-    font-size: 11px;
-    color: var(--text-muted);
-    text-align: center;
-}
-
-footer a {
-    color: var(--accent);
-    text-decoration: none;
 }
 
 footer a:hover {

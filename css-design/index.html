@@ -1,232 +1,363 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 
-    <head>
-        <title>網頁小工具 😺 tools.nekolive.net</title>
-        <meta name="robots" content="noindex, nofollow" />
-        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
+<head>
+    <meta charset="utf-8">
+    <title>CSS 樣式設計 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="author" content="猫又おにぎり (https://haer0248.me/)">
+    <meta name="theme-color" content="#91beff">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://tools-sync.nekolive.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <script src="/static/shared/theme.min.js"></script>
+    <link rel="icon" href="https://haer0248.me/favicon.ico">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap">
+    <link rel="stylesheet" href="/static/shared/bootstrap-icons/bootstrap-icons.css">
+    <link rel="stylesheet" href="/static/shared/nk.min.css">
+    <link rel="stylesheet" href="/static/styles.min.css">
+    <style>
+        .nk .design-nav {
+            position: sticky;
+            top: 12px;
+            z-index: 10;
+            margin-bottom: 28px;
+        }
 
-        <meta charset="utf-8" />
-        <meta name="theme-color" content="#91beff" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+        .nk .section {
+            scroll-margin-top: 72px;
+        }
 
-        <link rel="icon" href="https://haer0248.me/favicon.ico" />
-        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
+        .nk .design-sample {
+            padding: 24px;
+            border-radius: var(--radius-lg);
+            background: #0a0a0a;
+        }
 
-        <link rel="stylesheet" href="/static/css-design/styles.min.css" />
-    </head>
+        @media (max-width: 640px) {
+            .nk .design-sample {
+                padding: 16px;
+            }
+        }
 
-    <body>
-        <div class="topbar">
-            <button class="hamburger" id="hamburger" aria-label="開啟選單">☰</button>
-            <span class="topbar-title">CSS 樣式設計</span>
-        </div>
+        @media (prefers-reduced-motion: no-preference) {
+            html {
+                scroll-behavior: smooth;
+            }
+        }
+    </style>
+</head>
 
-        <div class="layout">
-            <div class="sidebar-overlay" id="sidebarOverlay"></div>
-            <aside class="sidebar" id="sidebar">
-                <div class="sidebar-brand">
-                    <h1>CSS 樣式設計</h1>
-                    <p>// Design by 猫又おにぎり</p>
+<body>
+    <div class="nk">
+        <main class="page">
+            <header class="page-header">
+                <h1>CSS 樣式設計</h1>
+                <p>深色、直角、細框線的介面樣式範例，由 <a href="https://haer0248.me/" target="_blank" rel="noopener">猫又おにぎり</a> 設計。<a href="/static/css-design/styles.css" target="_blank">看 CSS 原始碼</a></p>
+            </header>
+
+            <nav class="page-tabs design-nav" aria-label="樣式分類">
+                <a class="page-tab" href="#overview">總覽</a>
+                <a class="page-tab" href="#cards">卡片</a>
+                <a class="page-tab" href="#buttons">按鈕</a>
+                <a class="page-tab" href="#forms">表單</a>
+                <a class="page-tab" href="#messages">訊息</a>
+                <a class="page-tab" href="#badges">標籤</a>
+                <a class="page-tab" href="#table">表格</a>
+                <a class="page-tab" href="#modals">對話框</a>
+                <a class="page-tab" href="#code">程式碼</a>
+            </nav>
+
+            <section class="section" id="overview" aria-labelledby="overview-title">
+                <h2 class="section-title" id="overview-title">總覽</h2>
+                <div class="design-sample">
+                    <template shadowrootmode="open">
+                        <link rel="stylesheet" href="/static/css-design/styles.min.css">
+                        <div class="card-grid">
+                            <div class="card">
+                                <div class="card-title">Total Donations</div>
+                                <div class="card-value">NT$ 12,480</div>
+                                <div class="card-meta">過去 30 天</div>
+                            </div>
+                            <div class="card">
+                                <div class="card-title">Active Streamers</div>
+                                <div class="card-value">247</div>
+                                <div class="card-meta">+12 本週</div>
+                            </div>
+                            <div class="card">
+                                <div class="card-title">Songs Played</div>
+                                <div class="card-value">1,892</div>
+                                <div class="card-meta">本月累計</div>
+                            </div>
+                            <div class="card">
+                                <div class="card-title">Usage</div>
+                                <div class="card-value">99.97%</div>
+                                <div class="progress">
+                                    <div class="progress-bar" style="width: 99.97%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
                 </div>
-                <ul class="sidebar-nav">
-                    <li><a href="#overview" class="active">Overview</a></li>
-                    <li><a href="#cards">Cards</a></li>
-                    <li><a href="#buttons">Buttons</a></li>
-                    <li><a href="#forms">Forms</a></li>
-                    <li><a href="#messages">Messages</a></li>
-                    <li><a href="#badges">Badges</a></li>
-                    <li><a href="#table">Table</a></li>
-                    <li><a href="#modals">Modals</a></li>
-                    <li><a href="#code">Code</a></li>
-                </ul>
-            </aside>
+            </section>
 
-            <main class="main">
-                <header class="page-header">
-                    <h2>CSS 樣式設計</h2>
-                    <p>// Design by 猫又おにぎり</p>
-                </header>
-
-                <section id="overview">
-                    <h3 class="section-title"># Overview</h3>
-                    <div class="card-grid">
-                        <div class="card">
-                            <div class="card-title">Total Donations</div>
-                            <div class="card-value">NT$ 12,480</div>
-                            <div class="card-meta">過去 30 天</div>
-                        </div>
-                        <div class="card">
-                            <div class="card-title">Active Streamers</div>
-                            <div class="card-value">247</div>
-                            <div class="card-meta">+12 本週</div>
-                        </div>
-                        <div class="card">
-                            <div class="card-title">Songs Played</div>
-                            <div class="card-value">1,892</div>
-                            <div class="card-meta">本月累計</div>
-                        </div>
-                        <div class="card">
-                            <div class="card-title">Usage</div>
-                            <div class="card-value">99.97%</div>
-                            <div class="progress">
-                                <div class="progress-bar" style="width: 99.97%"></div>
+            <section class="section" id="cards" aria-labelledby="cards-title">
+                <h2 class="section-title" id="cards-title">卡片</h2>
+                <div class="design-sample">
+                    <template shadowrootmode="open">
+                        <link rel="stylesheet" href="/static/css-design/styles.min.css">
+                        <div class="two-col">
+                            <div class="card">
+                                <div class="card-title">Primary Card</div>
+                                <p style="margin: 12px 0; font-size: 13px; color: var(--text-secondary);">
+                                    簡潔的卡片樣式，使用無圓角邊框與單色背景，符合設計系統規範。
+                                </p>
+                                <div class="btn-group">
+                                    <button class="btn btn-primary">Action</button>
+                                    <button class="btn">Cancel</button>
+                                </div>
+                            </div>
+                            <div class="card">
+                                <div class="card-title">Status Card</div>
+                                <div style="margin: 12px 0;">
+                                    <span class="badge badge-success">ONLINE</span>
+                                    <span class="badge badge-accent">v2.4.1</span>
+                                </div>
+                                <p style="font-size: 13px; color: var(--text-secondary);">
+                                    最後更新：<span style="color: var(--text-primary);">2026-04-29 14:32</span>
+                                </p>
                             </div>
                         </div>
-                    </div>
-                </section>
+                    </template>
+                </div>
+            </section>
 
-                <section id="cards">
-                    <h3 class="section-title"># Cards</h3>
-                    <div class="two-col">
-                        <div class="card">
-                            <div class="card-title">Primary Card</div>
-                            <p style="margin: 12px 0; font-size: 13px; color: var(--text-secondary);">
-                                簡潔的卡片樣式，使用無圓角邊框與單色背景，符合設計系統規範。
-                            </p>
-                            <div class="btn-group">
-                                <button class="btn btn-primary">Action</button>
-                                <button class="btn">Cancel</button>
+            <section class="section" id="buttons" aria-labelledby="buttons-title">
+                <h2 class="section-title" id="buttons-title">按鈕</h2>
+                <div class="design-sample">
+                    <template shadowrootmode="open">
+                        <link rel="stylesheet" href="/static/css-design/styles.min.css">
+                        <div class="btn-group">
+                            <button class="btn btn-primary">Primary</button>
+                            <button class="btn">Secondary</button>
+                            <button class="btn btn-danger">Delete</button>
+                            <button class="btn btn-success">Success</button>
+                            <button class="btn" disabled>Disabled</button>
+                        </div>
+                    </template>
+                </div>
+            </section>
+
+            <section class="section" id="forms" aria-labelledby="forms-title">
+                <h2 class="section-title" id="forms-title">表單</h2>
+                <div class="design-sample">
+                    <template shadowrootmode="open">
+                        <link rel="stylesheet" href="/static/css-design/styles.min.css">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label class="form-label" for="forms-1">Stream Title</label>
+                                <input id="forms-1" type="text" class="form-input" placeholder="輸入直播標題" value="-w-">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="forms-2">Category</label>
+                                <select id="forms-2" class="form-select">
+                                    <option>Just Chatting</option>
+                                    <option>Apex Legends</option>
+                                    <option>Music</option>
+                                    <option>Art</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="grid-column: 1 / -1;">
+                                <label class="form-label" for="forms-3">Description</label>
+                                <textarea id="forms-3" class="form-textarea" placeholder="直播描述">雖然我們對他不太認識，但是我們敢保證猫又おにぎり超棒的。</textarea>
+                                <div class="form-help">支援 Markdown 語法</div>
                             </div>
                         </div>
-                        <div class="card">
-                            <div class="card-title">Status Card</div>
-                            <div style="margin: 12px 0;">
-                                <span class="badge badge-success">ONLINE</span>
-                                <span class="badge badge-accent">v2.4.1</span>
+                        <div style="margin-top: 16px;">
+                            <div class="checkbox-row">
+                                <input type="checkbox" id="cb1" checked>
+                                <label for="cb1">啟用通知</label>
                             </div>
-                            <p style="font-size: 13px; color: var(--text-secondary);">
-                                最後更新：<span style="color: var(--text-primary);">2026-04-29 14:32</span>
-                            </p>
+                            <div class="checkbox-row">
+                                <input type="checkbox" id="cb2">
+                                <label for="cb2">公開顯示個人資訊</label>
+                            </div>
                         </div>
-                    </div>
-                </section>
+                    </template>
+                </div>
+            </section>
 
-                <section id="buttons">
-                    <h3 class="section-title"># Buttons</h3>
-                    <div class="btn-group">
-                        <button class="btn btn-primary">Primary</button>
-                        <button class="btn">Secondary</button>
-                        <button class="btn btn-danger">Delete</button>
-                        <button class="btn btn-success">Success</button>
-                        <button class="btn" disabled>Disabled</button>
-                    </div>
-                </section>
+            <section class="section" id="messages" aria-labelledby="messages-title">
+                <h2 class="section-title" id="messages-title">訊息</h2>
+                <div class="design-sample">
+                    <template shadowrootmode="open">
+                        <link rel="stylesheet" href="/static/css-design/styles.min.css">
+                        <div class="message message-success">✓ 設定已成功儲存</div>
+                        <div class="message message-warning">⚠ 此操作無法復原，請確認</div>
+                        <div class="message message-error">✕ 連線失敗：MariaDB connection refused</div>
+                        <div class="message message-info">ℹ 系統將於 03:00 進行例行維護</div>
+                    </template>
+                </div>
+            </section>
 
-                <section id="forms">
-                    <h3 class="section-title"># Forms</h3>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label class="form-label">Stream Title</label>
-                            <input type="text" class="form-input" placeholder="輸入直播標題" value="-w-">
+            <section class="section" id="badges" aria-labelledby="badges-title">
+                <h2 class="section-title" id="badges-title">標籤</h2>
+                <div class="design-sample">
+                    <template shadowrootmode="open">
+                        <link rel="stylesheet" href="/static/css-design/styles.min.css">
+                        <div class="btn-group">
+                            <span class="badge badge-accent">FEATURED</span>
+                            <span class="badge badge-success">ACTIVE</span>
+                            <span class="badge badge-warning">PENDING</span>
+                            <span class="badge badge-muted">ARCHIVED</span>
                         </div>
-                        <div class="form-group">
-                            <label class="form-label">Category</label>
-                            <select class="form-select">
-                                <option>Just Chatting</option>
-                                <option>Apex Legends</option>
-                                <option>Music</option>
-                                <option>Art</option>
-                            </select>
+                    </template>
+                </div>
+            </section>
+
+            <section class="section" id="table" aria-labelledby="table-title">
+                <h2 class="section-title" id="table-title">表格</h2>
+                <div class="design-sample">
+                    <template shadowrootmode="open">
+                        <link rel="stylesheet" href="/static/css-design/styles.min.css">
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>User</th>
+                                        <th>Amount</th>
+                                        <th>Status</th>
+                                        <th>Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>#10247</td>
+                                        <td>haer0248</td>
+                                        <td style="color: var(--accent);">NT$ 500</td>
+                                        <td><span class="badge badge-success">PAID</span></td>
+                                        <td style="color: var(--text-muted);">14:32:08</td>
+                                    </tr>
+                                    <tr>
+                                        <td>#10246</td>
+                                        <td>anonymous</td>
+                                        <td style="color: var(--accent);">NT$ 100</td>
+                                        <td><span class="badge badge-warning">PENDING</span></td>
+                                        <td style="color: var(--text-muted);">14:28:51</td>
+                                    </tr>
+                                    <tr>
+                                        <td>#10245</td>
+                                        <td>nekofan_01</td>
+                                        <td style="color: var(--accent);">NT$ 1,000</td>
+                                        <td><span class="badge badge-success">PAID</span></td>
+                                        <td style="color: var(--text-muted);">14:21:03</td>
+                                    </tr>
+                                    <tr>
+                                        <td>#10244</td>
+                                        <td>guest_user</td>
+                                        <td style="color: var(--accent);">NT$ 50</td>
+                                        <td><span class="badge badge-muted">REFUNDED</span></td>
+                                        <td style="color: var(--text-muted);">14:15:42</td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
-                        <div class="form-group" style="grid-column: 1 / -1;">
-                            <label class="form-label">Description</label>
-                            <textarea class="form-textarea" placeholder="// 直播描述">雖然我們對他不太認識，但是我們敢保證猫又おにぎり超棒的。</textarea>
-                            <div class="form-help">支援 Markdown 語法</div>
+                    </template>
+                </div>
+            </section>
+
+            <section class="section" id="modals" aria-labelledby="modals-title">
+                <h2 class="section-title" id="modals-title">對話框</h2>
+                <div class="design-sample">
+                    <template shadowrootmode="open">
+                        <link rel="stylesheet" href="/static/css-design/styles.min.css">
+                        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+                            點擊按鈕開啟對應的 Modal 範例。按 Esc 或點旁邊的背景可以關閉。
+                        </p>
+                        <div class="btn-group">
+                            <button class="btn" aria-haspopup="dialog" data-modal-open="modalInfo">Info Modal</button>
+                            <button class="btn btn-primary" aria-haspopup="dialog" data-modal-open="modalForm">Form Modal</button>
+                            <button class="btn btn-danger" aria-haspopup="dialog" data-modal-open="modalConfirm">Confirm Delete</button>
                         </div>
-                    </div>
-                    <div style="margin-top: 16px;">
-                        <div class="checkbox-row">
-                            <input type="checkbox" id="cb1" checked>
-                            <label for="cb1">啟用通知</label>
+                        <div class="modal-backdrop" id="modalInfo" data-modal>
+                            <div class="modal" role="dialog" aria-modal="true" aria-label="系統資訊">
+                                <div class="modal-header">
+                                    <span class="modal-title"># 系統資訊</span>
+                                    <button class="modal-close" data-modal-close aria-label="關閉">×</button>
+                                </div>
+                                <div class="modal-body">
+                                    <p>這是一個資訊類型的 Modal，用於顯示說明文字、版本資訊或操作指引。</p>
+                                    <p>當前版本：<span style="color: var(--accent);">v2.4.1</span></p>
+                                    <p>最後更新時間：<span style="color: var(--text-primary);">2026-04-29 14:32</span></p>
+                                </div>
+                                <div class="modal-footer">
+                                    <button class="btn btn-primary" data-modal-close>了解</button>
+                                </div>
+                            </div>
                         </div>
-                        <div class="checkbox-row">
-                            <input type="checkbox" id="cb2">
-                            <label for="cb2">公開顯示個人資訊</label>
+                        <div class="modal-backdrop" id="modalForm" data-modal>
+                            <div class="modal" role="dialog" aria-modal="true" aria-label="新增項目">
+                                <div class="modal-header">
+                                    <span class="modal-title"># 新增項目</span>
+                                    <button class="modal-close" data-modal-close aria-label="關閉">×</button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="form-group" style="margin-bottom: 12px;">
+                                        <label class="form-label" for="modals-1">名稱</label>
+                                        <input id="modals-1" type="text" class="form-input" placeholder="輸入名稱">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom: 12px;">
+                                        <label class="form-label" for="modals-2">類型</label>
+                                        <select id="modals-2" class="form-select">
+                                            <option>選擇類型</option>
+                                            <option>類型 A</option>
+                                            <option>類型 B</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="modals-3">備註</label>
+                                        <textarea id="modals-3" class="form-textarea" placeholder="// 選填"></textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button class="btn" data-modal-close>取消</button>
+                                    <button class="btn btn-primary" data-modal-close>建立</button>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                </section>
+                        <div class="modal-backdrop" id="modalConfirm" data-modal>
+                            <div class="modal" role="dialog" aria-modal="true" aria-label="確認刪除">
+                                <div class="modal-header">
+                                    <span class="modal-title" style="color: var(--error-fg);"># 確認刪除</span>
+                                    <button class="modal-close" data-modal-close aria-label="關閉">×</button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="message message-warning" style="margin-bottom: 12px;">
+                                        ⚠ 此操作無法復原
+                                    </div>
+                                    <p>你即將刪除以下資料：</p>
+                                    <p style="color: var(--accent); padding: 8px 12px; background-color: var(--bg-tertiary); border-left: 2px solid var(--accent); margin: 8px 0;">
+                                        stream_record_#10244
+                                    </p>
+                                    <p>確定要繼續嗎？</p>
+                                </div>
+                                <div class="modal-footer">
+                                    <button class="btn" data-modal-close>取消</button>
+                                    <button class="btn btn-danger" data-modal-close>永久刪除</button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </section>
 
-                <section id="messages">
-                    <h3 class="section-title"># Messages</h3>
-                    <div class="message message-success">✓ 設定已成功儲存</div>
-                    <div class="message message-warning">⚠ 此操作無法復原，請確認</div>
-                    <div class="message message-error">✕ 連線失敗：MariaDB connection refused</div>
-                    <div class="message message-info">ℹ 系統將於 03:00 進行例行維護</div>
-                </section>
-
-                <section id="badges">
-                    <h3 class="section-title"># Badges</h3>
-                    <div class="btn-group">
-                        <span class="badge badge-accent">FEATURED</span>
-                        <span class="badge badge-success">ACTIVE</span>
-                        <span class="badge badge-warning">PENDING</span>
-                        <span class="badge badge-muted">ARCHIVED</span>
-                    </div>
-                </section>
-
-                <section id="table">
-                    <h3 class="section-title"># Table</h3>
-                    <div class="table-wrapper">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>User</th>
-                                    <th>Amount</th>
-                                    <th>Status</th>
-                                    <th>Time</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>#10247</td>
-                                    <td>haer0248</td>
-                                    <td style="color: var(--accent);">NT$ 500</td>
-                                    <td><span class="badge badge-success">PAID</span></td>
-                                    <td style="color: var(--text-muted);">14:32:08</td>
-                                </tr>
-                                <tr>
-                                    <td>#10246</td>
-                                    <td>anonymous</td>
-                                    <td style="color: var(--accent);">NT$ 100</td>
-                                    <td><span class="badge badge-warning">PENDING</span></td>
-                                    <td style="color: var(--text-muted);">14:28:51</td>
-                                </tr>
-                                <tr>
-                                    <td>#10245</td>
-                                    <td>nekofan_01</td>
-                                    <td style="color: var(--accent);">NT$ 1,000</td>
-                                    <td><span class="badge badge-success">PAID</span></td>
-                                    <td style="color: var(--text-muted);">14:21:03</td>
-                                </tr>
-                                <tr>
-                                    <td>#10244</td>
-                                    <td>guest_user</td>
-                                    <td style="color: var(--accent);">NT$ 50</td>
-                                    <td><span class="badge badge-muted">REFUNDED</span></td>
-                                    <td style="color: var(--text-muted);">14:15:42</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <section id="modals">
-                    <h3 class="section-title"># Modals</h3>
-                    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
-                        點擊按鈕開啟對應的 Modal 範例。支援 ESC 鍵與點擊遮罩關閉。
-                    </p>
-                    <div class="btn-group">
-                        <button class="btn" data-modal-open="modalInfo">Info Modal</button>
-                        <button class="btn btn-primary" data-modal-open="modalForm">Form Modal</button>
-                        <button class="btn btn-danger" data-modal-open="modalConfirm">Confirm Delete</button>
-                    </div>
-                </section>
-
-                <section id="code">
-                    <h3 class="section-title"># Code</h3>
-                    <pre class="code-block">function handleProblem(problem) {
+            <section class="section" id="code" aria-labelledby="code-title">
+                <h2 class="section-title" id="code-title">程式碼</h2>
+                <div class="design-sample">
+                    <template shadowrootmode="open">
+                        <link rel="stylesheet" href="/static/css-design/styles.min.css">
+                        <pre class="code-block">function handleProblem(problem) {
     if (problem.isSolvable) {
         return "No need to worry.";
     } else {
@@ -236,166 +367,16 @@
 
 // final decision
 console.log("Sleep.");</pre>
-                </section>
-
-                <footer>
-                    // <a href="https://haer0248.me" target="_blank">猫又おにぎり</a>
-                </footer>
-            </main>
-        </div>
-
-        <!-- Info Modal -->
-        <div class="modal-backdrop" id="modalInfo" data-modal>
-            <div class="modal">
-                <div class="modal-header">
-                    <span class="modal-title"># 系統資訊</span>
-                    <button class="modal-close" data-modal-close aria-label="關閉">×</button>
+                    </template>
                 </div>
-                <div class="modal-body">
-                    <p>這是一個資訊類型的 Modal，用於顯示說明文字、版本資訊或操作指引。</p>
-                    <p>當前版本：<span style="color: var(--accent);">v2.4.1</span></p>
-                    <p>最後更新時間：<span style="color: var(--text-primary);">2026-04-29 14:32</span></p>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary" data-modal-close>了解</button>
-                </div>
-            </div>
-        </div>
+            </section>
+        </main>
+    </div>
 
-        <!-- Form Modal -->
-        <div class="modal-backdrop" id="modalForm" data-modal>
-            <div class="modal">
-                <div class="modal-header">
-                    <span class="modal-title"># 新增項目</span>
-                    <button class="modal-close" data-modal-close aria-label="關閉">×</button>
-                </div>
-                <div class="modal-body">
-                    <div class="form-group" style="margin-bottom: 12px;">
-                        <label class="form-label">名稱</label>
-                        <input type="text" class="form-input" placeholder="輸入名稱">
-                    </div>
-                    <div class="form-group" style="margin-bottom: 12px;">
-                        <label class="form-label">類型</label>
-                        <select class="form-select">
-                            <option>選擇類型</option>
-                            <option>類型 A</option>
-                            <option>類型 B</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">備註</label>
-                        <textarea class="form-textarea" placeholder="// 選填"></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn" data-modal-close>取消</button>
-                    <button class="btn btn-primary">建立</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Confirm Modal -->
-        <div class="modal-backdrop" id="modalConfirm" data-modal>
-            <div class="modal">
-                <div class="modal-header">
-                    <span class="modal-title" style="color: var(--error-fg);"># 確認刪除</span>
-                    <button class="modal-close" data-modal-close aria-label="關閉">×</button>
-                </div>
-                <div class="modal-body">
-                    <div class="message message-warning" style="margin-bottom: 12px;">
-                        ⚠ 此操作無法復原
-                    </div>
-                    <p>你即將刪除以下資料：</p>
-                    <p style="color: var(--accent); padding: 8px 12px; background-color: var(--bg-tertiary); border-left: 2px solid var(--accent); margin: 8px 0;">
-                        stream_record_#10244
-                    </p>
-                    <p>確定要繼續嗎？</p>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn" data-modal-close>取消</button>
-                    <button class="btn btn-danger">永久刪除</button>
-                </div>
-            </div>
-        </div>
-
-        <script>
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('sidebarOverlay');
-            const hamburger = document.getElementById('hamburger');
-
-            function openSidebar() {
-                sidebar.classList.add('open');
-                overlay.classList.add('show');
-            }
-            function closeSidebar() {
-                sidebar.classList.remove('open');
-                overlay.classList.remove('show');
-            }
-
-            hamburger.addEventListener('click', openSidebar);
-            overlay.addEventListener('click', closeSidebar);
-
-            document.querySelectorAll('.sidebar-nav a').forEach(link => {
-                link.addEventListener('click', function () {
-                    document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.remove('active'));
-                    this.classList.add('active');
-                    if (window.innerWidth <= 768) closeSidebar();
-                });
-            });
-
-            const sections = document.querySelectorAll('section[id]');
-            const navLinks = document.querySelectorAll('.sidebar-nav a');
-            function updateActiveLink() {
-                let current = '';
-                sections.forEach(section => {
-                    const top = section.offsetTop - 100;
-                    if (window.scrollY >= top) current = section.getAttribute('id');
-                });
-                navLinks.forEach(link => {
-                    link.classList.remove('active');
-                    if (link.getAttribute('href') === '#' + current) link.classList.add('active');
-                });
-            }
-            window.addEventListener('scroll', updateActiveLink);
-
-            function openModal(id) {
-                const modal = document.getElementById(id);
-                if (!modal) return;
-                modal.classList.add('show');
-                document.body.style.overflow = 'hidden';
-            }
-            function closeModal(modal) {
-                modal.classList.remove('show');
-                if (!document.querySelector('.modal-backdrop.show')) {
-                    document.body.style.overflow = '';
-                }
-            }
-            function closeAllModals() {
-                document.querySelectorAll('.modal-backdrop.show').forEach(m => closeModal(m));
-            }
-
-            document.querySelectorAll('[data-modal-open]').forEach(btn => {
-                btn.addEventListener('click', () => openModal(btn.dataset.modalOpen));
-            });
-            document.querySelectorAll('[data-modal-close]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const modal = btn.closest('.modal-backdrop');
-                    if (modal) closeModal(modal);
-                });
-            });
-            document.querySelectorAll('[data-modal]').forEach(modal => {
-                modal.addEventListener('click', (e) => {
-                    if (e.target === modal) closeModal(modal);
-                });
-            });
-
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    closeAllModals();
-                    if (sidebar.classList.contains('open')) closeSidebar();
-                }
-            });
-        </script>
-    </body>
+    <script src="/static/shared/analytics.min.js"></script>
+    <script src="/static/shared/nk-ui.min.js"></script>
+    <script src="/static/shared/nk-page.min.js"></script>
+    <script src="/static/css-design/app.min.js"></script>
+</body>
 
 </html>

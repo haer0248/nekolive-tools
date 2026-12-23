@@ -1,359 +1,250 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 
-    <head>
-        <title>暫離卡動畫 ◃ 網頁小工具 😺 tools.nekolive.net</title>
-        <meta name="robots" content="noindex, nofollow" />
-        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
+<head>
+    <meta charset="utf-8">
+    <title>暫離畫面 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="author" content="猫又おにぎり (https://haer0248.me/)">
+    <meta name="theme-color" content="#91beff">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://tools-sync.nekolive.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <script src="/static/shared/theme.min.js" data-obs-mode></script>
+    <link rel="icon" href="https://haer0248.me/favicon.ico">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap">
+    <link rel="stylesheet" href="/static/shared/bootstrap-icons/bootstrap-icons.css">
+    <link rel="stylesheet" href="/static/shared/nk.min.css">
+    <link rel="stylesheet" href="/static/styles.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+    <style>
+        @font-face {
+            font-family: '俐方體11號';
+            src: url('/static/cubic_11.woff2') format('woff2'), url('/static/cubic_11.woff') format('woff');
+        }
 
-        <meta charset="utf-8" />
-        <meta name="theme-color" content="#91beff" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+        html,
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
 
-        <link rel="icon" href="https://haer0248.me/favicon.ico" />
-        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
+        html {
+            background-color: rgba(0, 0, 0, .75);
+        }
 
-        <link rel="stylesheet" href="https://widgets.nekolive.net/assets/bootstrap.min.css" />
-    </head>
+        html.is-scifi {
+            background-color: rgba(10, 16, 24, .75);
+        }
 
-    <body>
-        <style>
-            @font-face {
-                font-family: '俐方體11號';
-                src: url('/static/cubic_11.woff2') format('woff2'), url('/static/cubic_11.woff') format('woff');
-            }
+        html:not(.is-obs),
+        html:not(.is-obs) body {
+            display: block;
+            height: auto;
+            overflow: visible;
+        }
 
-            * {
-                margin: 0;
-                padding: 0;
-                box-sizing: border-box;
-                overflow: hidden;
-            }
+        html.is-obs {
+            color-scheme: normal;
+        }
 
-            html,
-            body {
-                width: 100%;
-                height: 100%;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                background-color: rgba(0, 0, 0, 0.5);
-            }
+        #output {
+            display: contents;
+        }
 
-            html {
-                overflow-y: auto;
-            }
+        .preview-box,
+        .wrapper,
+        .chars,
+        .char,
+        .subtitle {
+            overflow: hidden;
+        }
 
-            body.edit-mode {
-                flex-direction: row;
-                flex-wrap: wrap;
-                align-items: center;
-                justify-content: center;
-                gap: 24px;
-                padding: 24px;
-                background-color: #141418;
-                overflow-y: auto;
-            }
+        .wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: .2em;
+            line-height: 1.5;
+        }
 
-            body.edit-mode .preview-box {
-                container-type: inline-size;
-                flex: 1 1 480px;
-                max-width: 720px;
-                aspect-ratio: 16 / 9;
-                background-color: rgba(0, 0, 0, 0.5);
-                border-radius: 12px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                overflow: hidden;
-            }
+        .chars {
+            display: flex;
+            gap: .15em;
+        }
 
-            body.edit-mode .preview-box .char {
-                font-size: 14cqw;
-            }
+        .subtitle {
+            color: #ffffff;
+            font-family: var(--custom-font, '俐方體11號', sans-serif);
+            font-size: 48px;
+            font-weight: 400;
+            letter-spacing: .05em;
+            text-shadow: var(--outline-subtitle);
+            opacity: 0;
+        }
 
-            body.edit-mode .preview-box .subtitle {
-                font-size: 3.7cqw;
-            }
+        .char {
+            color: #ffffff;
+            font-family: var(--custom-font, '俐方體11號', sans-serif);
+            font-size: 180px;
+            font-weight: 500;
+            text-shadow: var(--outline-char);
+            opacity: 0;
+        }
 
-            body.edit-mode #content {
-                position: static !important;
-                flex: 1 1 380px;
-                max-width: 480px;
-                align-self: stretch;
-                max-height: 100%;
-                overflow-y: auto;
-            }
+        .scifi {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: var(--scifi-primary);
+            font-family: var(--custom-font, 'Share Tech Mono', 'Noto Sans TC', monospace);
+            line-height: normal;
+        }
 
-            .wrapper {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                gap: 0.2em;
-            }
+        .scifi[hidden] {
+            display: none;
+        }
 
-            .chars {
-                display: flex;
-                gap: 0.15em;
-            }
+        .scifi-layer {
+            position: absolute;
+            inset: 0;
+        }
 
-            .subtitle {
-                font-size: 48px;
-                font-weight: 400;
-                font-family: '俐方體11號', sans-serif;
-                color: #ffffff;
-                text-shadow:
-                    rgb(0, 0, 0) 4px 0px, rgb(0, 0, 0) 3.96879px 0.498699px, rgb(0, 0, 0) 3.87565px 0.989615px, rgb(0, 0, 0) 3.72203px 1.46509px, rgb(0, 0, 0) 3.51033px 1.9177px, rgb(0, 0, 0) 3.24385px 2.34039px, rgb(0, 0, 0) 2.92676px 2.72656px, rgb(0, 0, 0) 2.56399px 3.07018px, rgb(0, 0, 0) 2.16121px 3.36589px, rgb(0, 0, 0) 1.72471px 3.60907px, rgb(0, 0, 0) 1.26129px 3.79594px, rgb(0, 0, 0) 0.778191px 3.92357px, rgb(0, 0, 0) 0.282949px 3.98998px, rgb(0, 0, 0) -0.216709px 3.99413px, rgb(0, 0, 0) -0.712984px 3.93595px, rgb(0, 0, 0) -1.19814px 3.81635px, rgb(0, 0, 0) -1.66459px 3.63719px, rgb(0, 0, 0) -2.10507px 3.40128px, rgb(0, 0, 0) -2.5127px 3.1123px, rgb(0, 0, 0) -2.88112px 2.77474px, rgb(0, 0, 0) -3.20458px 2.39389px, rgb(0, 0, 0) -3.47803px 1.97568px, rgb(0, 0, 0) -3.69721px 1.52665px, rgb(0, 0, 0) -3.85870px 1.05379px, rgb(0, 0, 0) -3.95997px 0.564479px, rgb(0, 0, 0) -3.99945px 0.0663677px, rgb(0, 0, 0) -3.97652px -0.432781px, rgb(0, 0, 0) -3.89154px -0.925174px, rgb(0, 0, 0) -3.74583px -1.40314px, rgb(0, 0, 0) -3.54167px -1.8592px, rgb(0, 0, 0) -3.28224px -2.28625px, rgb(0, 0, 0) -2.97159px -2.67762px, rgb(0, 0, 0) -2.61458px -3.02721px, rgb(0, 0, 0) -2.21676px -3.32956px, rgb(0, 0, 0) -1.78435px -3.57996px, rgb(0, 0, 0) -1.3241px -3.77449px, rgb(0, 0, 0) -0.843187px -3.91012px, rgb(0, 0, 0) -0.349111px -3.98474px, rgb(0, 0, 0) 0.150409px -3.99717px, rgb(0, 0, 0) 0.647581px -3.94723px, rgb(0, 0, 0) 1.13465px -3.8357px, rgb(0, 0, 0) 1.60401px -3.66431px, rgb(0, 0, 0) 2.04834px -3.43574px, rgb(0, 0, 0) 2.46071px -3.15356px, rgb(0, 0, 0) 2.83468px -2.82216px, rgb(0, 0, 0) 3.16442px -2.44673px, rgb(0, 0, 0) 3.44477px -2.03312px, rgb(0, 0, 0) 3.67137px -1.58778px, rgb(0, 0, 0) 3.84068px -1.11766px, rgb(0, 0, 0) 3.95006px -0.630106px, rgb(0, 0, 0) 3.9978px -0.132717px;
-                opacity: 0;
-                letter-spacing: 0.05em;
-            }
+        .scifi-dots {
+            background: radial-gradient(circle, rgba(var(--scifi-rgb), .1) 1px, transparent 1px) 0 0 / 28px 28px;
+        }
 
-            .char {
-                font-size: 180px;
-                font-weight: 500;
-                font-family: '俐方體11號', sans-serif;
-                color: #ffffff;
-                text-shadow:
-                    rgb(0, 0, 0) 8px 0px, rgb(0, 0, 0) 7.93758px 0.997398px, rgb(0, 0, 0) 7.7513px 1.97923px, rgb(0, 0, 0) 7.44406px 2.93018px, rgb(0, 0, 0) 7.02066px 3.8354px, rgb(0, 0, 0) 6.4877px 4.68078px, rgb(0, 0, 0) 5.85351px 5.45311px, rgb(0, 0, 0) 5.12798px 6.14035px, rgb(0, 0, 0) 4.32242px 6.73177px, rgb(0, 0, 0) 3.44941px 7.21814px, rgb(0, 0, 0) 2.52258px 7.59188px, rgb(0, 0, 0) 1.55638px 7.84714px, rgb(0, 0, 0) 0.565898px 7.97996px, rgb(0, 0, 0) -0.433417px 7.98825px, rgb(0, 0, 0) -1.42597px 7.87189px, rgb(0, 0, 0) -2.39627px 7.63269px, rgb(0, 0, 0) -3.32917px 7.27438px, rgb(0, 0, 0) -4.21013px 6.80256px, rgb(0, 0, 0) -5.02539px 6.22459px, rgb(0, 0, 0) -5.76223px 5.54948px, rgb(0, 0, 0) -6.40915px 4.78778px, rgb(0, 0, 0) -6.95606px 3.95136px, rgb(0, 0, 0) -7.39442px 3.05329px, rgb(0, 0, 0) -7.71739px 2.10757px, rgb(0, 0, 0) -7.91994px 1.12896px, rgb(0, 0, 0) -7.9989px 0.132735px, rgb(0, 0, 0) -7.95304px -0.865561px, rgb(0, 0, 0) -7.78307px -1.85035px, rgb(0, 0, 0) -7.49165px -2.80627px, rgb(0, 0, 0) -7.08333px -3.71839px, rgb(0, 0, 0) -6.56448px -4.57249px, rgb(0, 0, 0) -5.94318px -5.35524px, rgb(0, 0, 0) -5.22915px -6.05442px, rgb(0, 0, 0) -4.43352px -6.65912px, rgb(0, 0, 0) -3.5687px -7.15992px, rgb(0, 0, 0) -2.6482px -7.54898px, rgb(0, 0, 0) -1.68637px -7.82024px, rgb(0, 0, 0) -0.698222px -7.96947px, rgb(0, 0, 0) 0.300817px -7.99434px, rgb(0, 0, 0) 1.29516px -7.89446px, rgb(0, 0, 0) 2.2693px -7.67139px, rgb(0, 0, 0) 3.20802px -7.32862px, rgb(0, 0, 0) 4.09668px -6.87148px, rgb(0, 0, 0) 4.92142px -6.30711px, rgb(0, 0, 0) 5.66936px -5.64432px, rgb(0, 0, 0) 6.32883px -4.89346px, rgb(0, 0, 0) 6.88954px -4.06623px, rgb(0, 0, 0) 7.34274px -3.17556px, rgb(0, 0, 0) 7.68136px -2.23532px, rgb(0, 0, 0) 7.90012px -1.26021px, rgb(0, 0, 0) 7.9956px -0.265434px;
-                opacity: 0;
-            }
-        </style>
-        
+        .scifi-glow {
+            background: radial-gradient(ellipse 65% 55% at 50% 52%, rgba(var(--scifi-rgb), .07) 0%, rgba(var(--scifi-rgb), .025) 50%, transparent 75%);
+        }
+
+        .scifi-vignette {
+            background: radial-gradient(ellipse 100% 100% at 50% 50%, transparent 35%, rgba(0, 4, 10, .75) 100%);
+        }
+
+        .scifi-lines {
+            background: repeating-linear-gradient(to bottom, transparent, transparent 2px, rgba(0, 0, 0, .07) 2px, rgba(0, 0, 0, .07) 4px);
+        }
+
+        .scifi-scanline {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(transparent, rgba(var(--scifi-rgb), .15), transparent);
+            animation: scifi-scan 6s linear infinite;
+        }
+
+        .scifi-content {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .scifi-title {
+            margin-bottom: 40px;
+            font-size: clamp(48px, 9vw, 100px);
+            font-weight: 900;
+            letter-spacing: .06em;
+            line-height: 1;
+            text-shadow: 0 0 18px rgba(var(--scifi-rgb), .45), 0 0 55px rgba(var(--scifi-rgb), .22), 0 0 110px rgba(var(--scifi-rgb), .09);
+            animation: scifi-title-in .7s cubic-bezier(.16, 1, .3, 1) both, scifi-pulse 3.5s .7s ease-in-out infinite;
+        }
+
+        .scifi-info {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            animation: scifi-info-in .8s .25s cubic-bezier(.16, 1, .3, 1) both;
+        }
+
+        .scifi-label {
+            margin-bottom: 5px;
+            color: rgba(var(--scifi-rgb), .65);
+            font-size: 14px;
+            letter-spacing: .22em;
+        }
+
+        .scifi-value {
+            font-size: clamp(16px, 2.4vw, 28px);
+            letter-spacing: .1em;
+            text-shadow: 0 0 10px rgba(var(--scifi-rgb), .35);
+        }
+
+        @keyframes scifi-scan {
+            0% { top: -4px; opacity: 0; }
+            4%, 96% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        @keyframes scifi-title-in {
+            from { opacity: 0; transform: scale(.94) translateY(8px); }
+        }
+
+        @keyframes scifi-pulse {
+            50% { text-shadow: 0 0 28px rgba(var(--scifi-rgb), .65), 0 0 75px rgba(var(--scifi-rgb), .32), 0 0 140px rgba(var(--scifi-rgb), .14); }
+        }
+
+        @keyframes scifi-info-in {
+            from { opacity: 0; transform: translateY(18px); }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="output">
         <div class="preview-box" id="previewBox">
             <div class="wrapper">
                 <div class="chars" id="chars"></div>
                 <div class="subtitle" id="subtitle"></div>
             </div>
         </div>
-
-        <div class="container mb-3" id="content" style="display:none; position:relative; z-index:10; color:#fff;">
-            <div class="card">
-                <div class="card-body">
-                    <div class="alert alert-info">【幫助模式】幫助模式已自動啟用，在 OBS 使用此幫助將會自動隱藏，無需輸入任何設定。</div>
-
-                    <form id="afkForm">
-                        <div class="mb-3">
-                            <label for="text" class="form-label">主要文字</label>
-                            <input type="text" class="form-control" id="text" name="text" placeholder="離席中...">
-                        </div>
-                        <div class="mb-3">
-                            <label for="subtitleInput" class="form-label">副標文字</label>
-                            <input type="text" class="form-control" id="subtitleInput" name="subtitle" placeholder="Be right back...">
-                        </div>
-
-                        <button type="button" data-submit class="btn btn-success">儲存並套用設定</button>
-                        <p class="form-text">按下後畫面預覽會立即更新；如果已經設定雲端同步，OBS 裡的來源畫面也會同步更新，不需要重新貼網址。</p>
-
-                        <div class="mb-3">
-                            <label for="obsUrl" class="form-label">OBS 瀏覽器來源網址（只需要貼一次）</label>
-                            <div class="input-group">
-                                <input type="text" class="form-control" readonly id="obsUrl">
-                                <button class="btn btn-outline-secondary" type="button" id="toggleObsUrl">顯示</button>
-                                <button class="btn btn-outline-secondary" type="button" id="copyObsUrl">複製</button>
-                            </div>
-                        </div>
-
-                        <details class="mb-3">
-                            <summary class="form-text" style="cursor:pointer;">進階：沒有設定雲端同步？改用傳統網址參數</summary>
-                            <p class="form-text mt-2">傳統網址參數：</p>
-                            <textarea class="form-control" readonly id="preview" cols="30" rows="2"></textarea>
-                        </details>
-
-                        <div id="syncPanelMount"></div>
-                    </form>
+        <div class="scifi" id="scifi" hidden>
+            <div class="scifi-layer scifi-dots"></div>
+            <div class="scifi-layer scifi-glow"></div>
+            <div class="scifi-layer scifi-vignette"></div>
+            <div class="scifi-layer scifi-lines"></div>
+            <div class="scifi-scanline"></div>
+            <div class="scifi-content">
+                <div class="scifi-title"></div>
+                <div class="scifi-info">
+                    <div>
+                        <div class="scifi-label">離開時間</div>
+                        <div class="scifi-value scifi-time"></div>
+                    </div>
+                    <div class="scifi-value scifi-subtitle"></div>
                 </div>
             </div>
         </div>
+    </div>
 
-        <script src="/static/shared/sync-server-config.js"></script>
-        <script src="/static/shared/sync-store.js"></script>
-        <script src="/static/shared/sync-panel.js"></script>
+    <div class="nk">
+        <main class="page">
+            <header class="page-header">
+                <h1>暫離畫面</h1>
+                <p>離開座位時的提示畫面，有逐字淡入和復古終端機兩種樣式。</p>
+            </header>
+        </main>
+    </div>
 
-        <script>
-            const DEFAULTS = { text: '離席中...', subtitle: 'Be right back...' };
-
-            function getLegacyUrlParams() {
-                const params = new URLSearchParams(window.location.search);
-                const out = {};
-                let has = false;
-                ['text', 'subtitle'].forEach(key => {
-                    if (params.has(key)) { out[key] = params.get(key); has = true; }
-                });
-                return has ? out : null;
-            }
-
-            function isOBSMode() {
-                return navigator.userAgent.includes('OBS') || new URLSearchParams(window.location.search).get('obs') === '1';
-            }
-
-            const sync = new NekoSync('obs-afk', { defaults: DEFAULTS, schemaVersion: 1 });
-            let config = sync.init();
-            const legacy = getLegacyUrlParams();
-            if (sync.migrateFromLegacyIfEmpty(legacy)) config = sync.loadLocal();
-
-            let cycleToken = 0;
-
-            function renderChars(text) {
-                const container = document.getElementById('chars');
-                container.innerHTML = '';
-                [...text].forEach(ch => {
-                    const span = document.createElement('span');
-                    span.className = 'char';
-                    span.textContent = ch;
-                    container.appendChild(span);
-                });
-            }
-
-            function applyConfig(cfg) {
-                cycleToken++;
-                const myToken = cycleToken;
-
-                renderChars(cfg.text || DEFAULTS.text);
-                document.getElementById('subtitle').textContent = cfg.subtitle || DEFAULTS.subtitle;
-
-                const chars = document.querySelectorAll('.char');
-                const subtitleEl = document.getElementById('subtitle');
-                const FADE_CHAR = 400;
-                const CHAR_DELAY = 100;
-                const SHOW_DURATION = 10000;
-
-                function fadeInChar(el, delay) {
-                    return new Promise(resolve => {
-                        setTimeout(() => {
-                            el.style.transition = `opacity ${FADE_CHAR}ms ease`;
-                            el.style.opacity = '1';
-                            setTimeout(resolve, FADE_CHAR);
-                        }, delay);
-                    });
-                }
-
-                function flicker() {
-                    return new Promise(resolve => {
-                        const steps = [
-                            { opacity: '0.3', duration: 350 },
-                            { opacity: '1', duration: 300 },
-                            { opacity: '0.2', duration: 400 },
-                            { opacity: '0.9', duration: 250 },
-                            { opacity: '0.1', duration: 350 },
-                            { opacity: '0.8', duration: 300 },
-                            { opacity: '0', duration: 500 },
-                        ];
-                        let t = 0;
-                        steps.forEach(({ opacity, duration }) => {
-                            setTimeout(() => {
-                                chars.forEach(el => {
-                                    el.style.transition = `opacity ${duration}ms ease`;
-                                    el.style.opacity = opacity;
-                                });
-                                subtitleEl.style.transition = `opacity ${duration}ms ease`;
-                                subtitleEl.style.opacity = opacity;
-                            }, t);
-                            t += duration;
-                        });
-                        setTimeout(resolve, t);
-                    });
-                }
-
-                async function cycle() {
-                    if (myToken !== cycleToken) return;
-                    chars.forEach(el => { el.style.transition = 'none'; el.style.opacity = '0'; });
-                    subtitleEl.style.transition = 'none';
-                    subtitleEl.style.opacity = '0';
-                    await new Promise(r => setTimeout(r, 50));
-                    if (myToken !== cycleToken) return;
-
-                    for (let i = 0; i < chars.length; i++) {
-                        if (myToken !== cycleToken) return;
-                        await fadeInChar(chars[i], i * CHAR_DELAY);
-                    }
-                    if (myToken !== cycleToken) return;
-
-                    subtitleEl.style.transition = `opacity ${FADE_CHAR}ms ease`;
-                    subtitleEl.style.opacity = '1';
-
-                    await new Promise(r => setTimeout(r, SHOW_DURATION));
-                    if (myToken !== cycleToken) return;
-                    await flicker();
-                    await new Promise(r => setTimeout(r, 400));
-                    cycle();
-                }
-
-                cycle();
-            }
-
-            function fillForm(cfg) {
-                document.getElementById('text').value = cfg.text || '';
-                document.getElementById('subtitleInput').value = cfg.subtitle || '';
-            }
-
-            function readForm() {
-                return {
-                    text: document.getElementById('text').value || DEFAULTS.text,
-                    subtitle: document.getElementById('subtitleInput').value || DEFAULTS.subtitle
-                };
-            }
-
-            function buildLegacyUrl(cfg) {
-                const params = new URLSearchParams();
-                params.set('text', cfg.text);
-                params.set('subtitle', cfg.subtitle);
-                params.set('obs', '1');
-                return location.origin + location.pathname + '?' + params.toString();
-            }
-
-            document.addEventListener('DOMContentLoaded', function () {
-                if (!isOBSMode()) {
-                    document.body.classList.add('edit-mode');
-                    document.getElementById('content').style.display = 'block';
-                    fillForm(config);
-                    document.getElementById('preview').value = buildLegacyUrl(config);
-                    document.getElementById('obsUrl').value = sync.buildObsSourceUrl();
-                    NekoMask.attach(document.getElementById('obsUrl'), document.getElementById('toggleObsUrl'));
-
-                    document.querySelector('button[data-submit]').addEventListener('click', function () {
-                        config = sync.save(readForm());
-                        document.getElementById('preview').value = buildLegacyUrl(config);
-                    });
-
-                    document.getElementById('copyObsUrl').addEventListener('click', function () {
-                        const input = document.getElementById('obsUrl');
-                        input.select();
-                        try { navigator.clipboard.writeText(input.value); } catch (e) { document.execCommand('copy'); }
-                        this.textContent = '已複製！';
-                        setTimeout(() => { this.textContent = '複製'; }, 1500);
-                    });
-
-                    document.getElementById('preview').addEventListener('click', function () {
-                        this.select();
-                        document.execCommand('copy');
-                        this.classList.add('is-valid');
-                        setTimeout(() => { this.className = 'form-control'; }, 3000);
-                    });
-
-                    NekoSyncPanel.mount(document.getElementById('syncPanelMount'), sync);
-                }
-
-                applyConfig(config);
-                sync.onChange((newConfig, source) => {
-                    config = newConfig;
-                    applyConfig(config);
-                    if (!isOBSMode() && source === 'remote') {
-                        fillForm(config);
-                        document.getElementById('preview').value = buildLegacyUrl(config);
-                    }
-                });
-            });
-        </script>
-
-        <!-- Google tag (gtag.js) -->
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-E5D30J36L6"></script>
-        <script>
-            window.dataLayer = window.dataLayer || [];
-            function gtag() { dataLayer.push(arguments); }
-            gtag('js', new Date());
-
-            gtag('config', 'G-E5D30J36L6');
-        </script>
-    </body>
+    <script src="/static/shared/analytics.min.js"></script>
+    <script src="/static/shared/sync-server-config.js"></script>
+    <script src="/static/shared/sync-store.min.js"></script>
+    <script src="/static/shared/nk-ui.min.js"></script>
+    <script src="/static/shared/nk-form.min.js"></script>
+    <script src="/static/shared/nk-page.min.js"></script>
+    <script src="/static/afk/app.min.js"></script>
+</body>
 
 </html>

@@ -1,4 +1,3 @@
-
 (function () {
     'use strict';
 
@@ -15,320 +14,286 @@
         interval: '4',
         speed: '0.6',
         loop: '1',
-        wrap: 'false'
+        wrap: 'false',
+        marquee: 'false',
+        marquee_speed: '150',
+        marquee_pause: '1'
     };
+    const ALIGNS = ['left', 'center', 'right'];
+    const END_MARGIN_MS = 500;
 
-    const LEGACY_KEYS = Object.keys(DEFAULTS);
+    let ticker = null;
+    let playing = '';
 
-    function getRawUrlParams() {
-        return new URLSearchParams(window.location.search);
+    function sizeOf(raw) {
+        const text = String(raw).trim();
+        const em = /^(\d*\.?\d+)em$/i.exec(text);
+        if (em) return parseFloat(em[1]) * 100 + '%';
+        return CSS.supports('font-size', text) ? text : '100%';
     }
 
-    function getLegacyUrlParams() {
-        const params = getRawUrlParams();
-        const out = {};
-        let has = false;
-        LEGACY_KEYS.forEach(key => {
-            if (params.has(key)) {
-                out[key] = params.get(key);
-                has = true;
-            }
-        });
-        return has ? out : null;
+    function outline(size, color) {
+        if (!size) return 'none';
+        const list = [];
+        for (let angle = 0; angle < 2 * Math.PI; angle += 1 / Math.max(size, 2)) {
+            list.push(`${color} ${(Math.cos(angle) * size).toFixed(3)}px ${(Math.sin(angle) * size).toFixed(3)}px`);
+        }
+        return list.join(', ');
     }
 
-    function isOBS() {
-        return navigator.userAgent.includes('OBS') || getRawUrlParams().get('obs') === '1';
-    }
-
-    const alignMap = {
-        left: 'flex-start',
-        center: 'center',
-        right: 'flex-end'
-    };
-
-    let tickerTimer = null;
-
-    function initializeTicker(config) {
-        const text = config.text.replace(/%5BBR%5D/g, '[BR]');
-        const messages = text.split('[BR]').filter(m => m.trim() !== '');
-        if (messages.length === 0) messages.push('');
-
-        const mainBox = document.getElementById('mainBox');
-        const tickerTrack = document.getElementById('tickerTrack');
-        const position = config.position === 'bottom' ? 'bottom: 0;' : 'top: 0;';
-
-        Outline.update(tickerTrack, config.outline_size, config.outline_color);
-
-        mainBox.style.cssText = `
-            background: transparent;
-            margin: 0 auto;
-            width: 100%;
-            color: ${config.font_color};
-            font-weight: bold;
-            position: fixed;
-            align-items: center;
-            font-size: ${config.size};
-            font-family: ${config.font};
-            padding: 10px 24px;
-            box-sizing: border-box;
-            ${position}
-        `;
-
-        const viewport = document.getElementById('tickerViewport');
-        const track = document.getElementById('tickerTrack');
-        track.innerHTML = '';
-        track.style.transition = 'none';
-        track.style.transform = 'translateY(0)';
-
-        if (tickerTimer) {
-            clearInterval(tickerTimer);
-            tickerTimer = null;
+    class Ticker {
+        constructor(options) {
+            this.options = options;
+            this.index = 0;
+            this.timers = new Set();
+            this.moving = false;
+            this.stopped = false;
+            this.viewport = document.getElementById('tickerViewport');
+            const old = document.getElementById('tickerTrack');
+            this.track = old.cloneNode(false);
+            this.track.removeAttribute('style');
+            this.line = this.makeLine(options.messages[0]);
+            this.track.append(this.line);
+            old.replaceWith(this.track);
+            this.measure();
+            requestAnimationFrame(() => {
+                if (this.stopped) return;
+                this.measure();
+                this.schedule();
+            });
         }
 
-        const justify = alignMap[config.align] || 'center';
-        const isWrap = config.wrap === 'true';
-        const speed = Math.max(0.1, parseFloat(config.speed) || 0.6);
-        const interval = Math.max(1, parseFloat(config.interval) || 4);
-        const loop = config.loop !== '0';
-        const direction = config.direction === 'down' ? 'down' : 'up';
-
-        function makeLine(msg) {
-            const div = document.createElement('div');
-            div.className = 'ticker-line';
-            div.style.justifyContent = justify;
-            div.setAttribute('data-wrap', isWrap ? 'true' : 'false');
-            div.innerHTML = msg;
-            return div;
+        stop() {
+            this.stopped = true;
+            this.timers.forEach(clearTimeout);
         }
 
-        let index = 0;
-        const first = makeLine(messages[0]);
-        track.appendChild(first);
+        after(ms, run) {
+            const timer = setTimeout(() => {
+                this.timers.delete(timer);
+                run();
+            }, ms);
+            this.timers.add(timer);
+            return timer;
+        }
 
-        let currentHeight = 0;
+        makeLine(message) {
+            const line = document.createElement('div');
+            const text = document.createElement('span');
+            line.className = 'ticker-line';
+            line.dataset.wrap = String(this.options.wrap);
+            line.dataset.marquee = String(this.options.marquee);
+            text.className = 'ticker-text';
+            text.textContent = message;
+            line.append(text);
+            return line;
+        }
 
-        function measureAndSetHeight() {
-            currentHeight = first.getBoundingClientRect().height || currentHeight;
-            if (currentHeight > 0) {
-                viewport.style.height = currentHeight + 'px';
+        measure() {
+            if (this.moving) return;
+            const height = this.line.getBoundingClientRect().height;
+            if (height > 0) this.viewport.style.height = height + 'px';
+        }
+
+        overflow() {
+            const text = this.line.firstChild;
+            return this.options.marquee ? text.getBoundingClientRect().width - this.line.getBoundingClientRect().width : 0;
+        }
+
+        refit() {
+            this.measure();
+            if (this.waiting && this.overflow() > 1) {
+                clearTimeout(this.waiting.timer);
+                this.schedule();
             }
         }
 
-        requestAnimationFrame(() => {
-            measureAndSetHeight();
-            if (messages.length > 1) {
-                tickerTimer = setInterval(advance, (interval + speed) * 1000);
+        schedule() {
+            this.waiting = null;
+            if (this.overflow() > 1) {
+                this.runMarquee();
+                return;
             }
-        });
+            const timer = this.options.messages.length > 1 ? this.after(this.options.interval * 1000, () => this.advance()) : 0;
+            this.waiting = { timer };
+        }
 
-        window.addEventListener('resize', () => {
-            measureAndSetHeight();
-        });
+        animate(node, transition, transform, seconds, done) {
+            let finished = false;
+            const finish = () => {
+                if (finished || this.stopped) return;
+                finished = true;
+                node.removeEventListener('transitionend', onEnd);
+                clearTimeout(fallback);
+                done();
+            };
+            const onEnd = (e) => {
+                if (e.target === node && e.propertyName === 'transform') finish();
+            };
+            void node.offsetWidth;
+            node.addEventListener('transitionend', onEnd);
+            node.style.transition = transition;
+            node.style.transform = transform;
+            const fallback = this.after(seconds * 1000 + END_MARGIN_MS, finish);
+        }
 
-        function advance() {
-            let nextIndex = index + 1;
-            if (nextIndex >= messages.length) {
-                if (!loop) {
-                    clearInterval(tickerTimer);
-                    tickerTimer = null;
-                    return;
-                }
-                nextIndex = 0;
-            }
+        runMarquee() {
+            const { interval, marqueeSpeed, marqueePause, messages, loop } = this.options;
+            const text = this.line.firstChild;
+            this.line.dataset.scrolling = 'true';
+            text.style.transition = 'none';
+            text.style.transform = 'translateX(0)';
+            this.after(interval * 1000, () => {
+                const distance = Math.max(0, this.overflow());
+                const seconds = Math.max(0.5, distance / marqueeSpeed);
+                this.animate(text, `transform ${seconds.toFixed(3)}s linear`, `translateX(-${distance}px)`, seconds, () => {
+                    if (messages.length > 1) this.after(marqueePause * 1000, () => this.advance());
+                    else if (loop) this.after(marqueePause * 1000, () => this.runMarquee());
+                });
+            });
+        }
 
-            const nextLine = makeLine(messages[nextIndex]);
-            const activeHeight = viewport.getBoundingClientRect().height || currentHeight;
+        advance() {
+            const { messages, loop, speed, up } = this.options;
+            this.waiting = null;
+            if (this.index + 1 >= messages.length && !loop) return;
+            this.index = (this.index + 1) % messages.length;
 
-            if (direction === 'up') {
-                track.appendChild(nextLine);
-                track.style.transition = 'none';
-                track.style.transform = 'translateY(0)';
-                void track.offsetHeight;
-                track.style.transition = `transform ${speed}s ease-in-out`;
-                track.style.transform = `translateY(-${activeHeight}px)`;
-            } else {
-                track.insertBefore(nextLine, track.firstChild);
-                track.style.transition = 'none';
-                track.style.transform = `translateY(-${activeHeight}px)`;
-                void track.offsetHeight;
-                track.style.transition = `transform ${speed}s ease-in-out`;
-                track.style.transform = 'translateY(0)';
-            }
+            const next = this.makeLine(messages[this.index]);
+            const spacer = document.createElement('div');
+            spacer.style.flex = '0 0 auto';
+            if (up) this.track.append(spacer, next);
+            else this.track.prepend(next, spacer);
 
-            index = nextIndex;
+            const oldHeight = this.line.getBoundingClientRect().height;
+            const newHeight = next.getBoundingClientRect().height || oldHeight;
+            const height = Math.max(oldHeight, newHeight);
+            const bottom = document.getElementById('mainBox').dataset.position === 'bottom';
+            const oldTop = bottom ? height - oldHeight : 0;
+            const gap = height - (up === bottom ? newHeight : oldHeight);
+            const from = up ? oldTop : oldTop - newHeight - gap;
 
-            track.addEventListener('transitionend', function handler() {
-                track.removeEventListener('transitionend', handler);
-                track.style.transition = 'none';
-                track.innerHTML = '';
-                track.appendChild(nextLine);
-                track.style.transform = 'translateY(0)';
-                measureAndSetHeight();
-            }, { once: true });
+            this.moving = true;
+            spacer.style.height = gap + 'px';
+            this.viewport.style.height = height + 'px';
+            this.track.style.transition = 'none';
+            this.track.style.transform = `translateY(${from}px)`;
+            this.animate(this.track, `transform ${speed}s ease-in-out`, `translateY(${up ? from - height : from + height}px)`, speed, () => {
+                this.track.style.transition = 'none';
+                this.track.style.transform = 'translateY(0)';
+                this.track.replaceChildren(next);
+                this.line = next;
+                this.moving = false;
+                this.measure();
+                this.schedule();
+            });
         }
     }
 
-    function fillForm(config) {
-        document.getElementById('position').value = config.position;
-        document.getElementById('direction').value = config.direction;
-        document.getElementById('align').value = config.align;
-        document.getElementById('interval').value = config.interval;
-        document.getElementById('speed').value = config.speed;
-        document.getElementById('loop').value = config.loop;
-        document.getElementById('wrap').value = config.wrap;
-        document.getElementById('font_color').value = config.font_color;
-        document.getElementById('fontColorPicker').value = config.font_color;
-        document.getElementById('outline_color').value = config.outline_color;
-        document.getElementById('outlineColorPicker').value = config.outline_color;
-        document.getElementById('outline_size').value = config.outline_size;
-        document.getElementById('font').value = config.font;
-        document.getElementById('size').value = config.size;
-
-        const textList = document.getElementById('text-list');
-        const messages = config.text.replace(/%5BBR%5D/g, '[BR]').split('[BR]');
-        textList.innerHTML = '';
-
-        messages.forEach((message, index) => {
-            const div = document.createElement('div');
-            div.className = 'input-group mb-1';
-            div.setAttribute('data-id', index);
-            div.innerHTML = `
-                <input type="text" name="text-pre[]" class="form-control text-input" placeholder="文字" value="${message}">
-                <button class="btn btn-outline-danger del-text" type="button" data-id="${index}">刪除</button>
-            `;
-            textList.appendChild(div);
-        });
-        textList._nextId = messages.length;
+    function refit() {
+        if (ticker) ticker.refit();
     }
 
-    function readFormConfig() {
-        const textInputs = document.querySelectorAll('.text-input');
-        const texts = Array.from(textInputs).map(input => input.value).filter(text => text.trim());
-        return {
-            text: texts.join('[BR]'),
-            font: document.getElementById('font').value,
-            font_color: document.getElementById('font_color').value,
-            size: document.getElementById('size').value,
-            direction: document.getElementById('direction').value,
-            align: document.getElementById('align').value,
-            interval: document.getElementById('interval').value,
-            speed: document.getElementById('speed').value,
-            loop: document.getElementById('loop').value,
-            wrap: document.getElementById('wrap').value,
-            position: document.getElementById('position').value,
-            outline_color: document.getElementById('outline_color').value,
-            outline_size: document.getElementById('outline_size').value
-        };
-    }
+    window.addEventListener('resize', refit);
+    document.fonts.addEventListener('loadingdone', refit);
 
-    function buildLegacyUrl(config) {
-        let url = window.location.origin + window.location.pathname + '?';
-        url += `text=${encodeURIComponent(config.text)}`;
-        url += `&font=${encodeURIComponent(config.font)}`;
-        url += `&font_color=${encodeURIComponent(config.font_color)}`;
-        url += `&size=${encodeURIComponent(config.size)}`;
-        url += `&direction=${config.direction}`;
-        url += `&align=${config.align}`;
-        url += `&interval=${config.interval}`;
-        url += `&speed=${config.speed}`;
-        url += `&loop=${config.loop}`;
-        url += `&wrap=${config.wrap}`;
-        url += `&position=${config.position}`;
-        url += `&outline_color=${encodeURIComponent(config.outline_color)}`;
-        url += `&outline_size=${config.outline_size}`;
-        url += `&obs=1`;
-        return url;
-    }
+    NkTool.start({
+        widgetId: 'scroll-text',
+        defaults: DEFAULTS,
+        paramKeys: Object.keys(DEFAULTS),
+        preview: { width: 960, height: 240 },
 
-    document.addEventListener('DOMContentLoaded', function () {
-        const sync = new NekoSync('scroll-text', { defaults: DEFAULTS, schemaVersion: 1 });
+        normalize(config) {
+            const out = { ...config };
+            for (const key of Object.keys(DEFAULTS)) out[key] = String(out[key]);
+            out.text = out.text.replace(/%5BBR%5D/gi, '[BR]');
+            out.position = out.position === 'bottom' ? 'bottom' : 'top';
+            out.direction = out.direction === 'down' ? 'down' : 'up';
+            out.align = ALIGNS.includes(out.align) ? out.align : 'center';
+            out.loop = out.loop === '0' ? '0' : '1';
+            out.wrap = out.wrap === 'true' ? 'true' : 'false';
+            out.marquee = out.marquee === 'true' && out.wrap === 'false' ? 'true' : 'false';
+            out.size = sizeOf(out.size);
+            return out;
+        },
 
-        let config = sync.init();
+        render(config) {
+            const root = document.documentElement.style;
+            const box = document.getElementById('mainBox');
+            root.setProperty('--st-color', NkTool.color(config.font_color, DEFAULTS.font_color));
+            root.setProperty('--st-font', NkTool.fontFamily(config.font));
+            root.setProperty('--st-size', config.size);
+            root.setProperty('--st-outline', outline(NkTool.number(config.outline_size, 0, 0, 50), NkTool.color(config.outline_color, DEFAULTS.outline_color)));
+            box.dataset.position = config.position;
+            box.dataset.align = config.align;
 
-        const legacy = getLegacyUrlParams();
-        if (sync.migrateFromLegacyIfEmpty(legacy)) {
-            config = sync.loadLocal();
-        }
-
-        if (isOBS()) {
-            document.getElementById('content').style.display = 'none';
-        } else {
-            document.getElementById('content').style.display = 'block';
-            const body = document.querySelector('body');
-            body.setAttribute('data-bs-theme', 'dark');
-
-            fillForm(config);
-            document.getElementById('obsUrl').value = sync.buildObsSourceUrl();
-            NekoMask.attach(document.getElementById('obsUrl'), document.getElementById('toggleObsUrl'));
-            document.getElementById('preview').value = buildLegacyUrl(config);
-
-            document.getElementById('fontColorPicker').addEventListener('change', function () {
-                document.getElementById('font_color').value = this.value;
-            });
-            document.getElementById('outlineColorPicker').addEventListener('change', function () {
-                document.getElementById('outline_color').value = this.value;
-            });
-
-            document.getElementById('add-text').addEventListener('click', function () {
-                const textList = document.getElementById('text-list');
-                const nextId = textList._nextId || textList.querySelectorAll('[data-id]').length;
-                const template = `
-                    <div class="input-group mb-1" data-id="${nextId}">
-                        <input type="text" name="text-pre[]" class="form-control text-input" placeholder="文字">
-                        <button class="btn btn-outline-danger del-text" type="button" data-id="${nextId}">刪除</button>
-                    </div>
-                `;
-                textList.insertAdjacentHTML('beforeend', template);
-                textList._nextId = nextId + 1;
-            });
-
-            document.addEventListener('click', function (e) {
-                if (e.target.classList.contains('del-text')) {
-                    const id = e.target.getAttribute('data-id');
-                    document.querySelector(`div[data-id="${id}"]`).remove();
-                }
-            });
-
-            document.getElementById('generatePreview').addEventListener('click', function () {
-                const newConfig = readFormConfig();
-                sync.save(newConfig);
-                document.getElementById('preview').value = buildLegacyUrl(newConfig);
-            });
-
-            document.getElementById('copyObsUrl').addEventListener('click', function () {
-                const input = document.getElementById('obsUrl');
-                input.select();
-                try {
-                    navigator.clipboard.writeText(input.value);
-                } catch (e) {
-                    document.execCommand('copy');
-                }
-                this.textContent = '已複製！';
-                setTimeout(() => { this.textContent = '複製'; }, 1500);
-            });
-
-            document.getElementById('preview').addEventListener('click', function () {
-                this.select();
-                document.execCommand('copy');
-                this.classList.add('is-valid');
-                setTimeout(() => {
-                    this.className = 'form-control';
-                }, 3000);
-            });
-
-            NekoSyncPanel.mount(document.getElementById('syncPanelMount'), sync);
-        }
-
-        sync.onChange(function (newConfig, source) {
-            config = newConfig;
-            initializeTicker(config);
-            if (!isOBS() && source === 'remote') {
-                fillForm(config);
-                document.getElementById('preview').value = buildLegacyUrl(config);
+            const messages = config.text.split('[BR]').filter((m) => m.trim());
+            const options = {
+                messages: messages.length ? messages : [''],
+                up: config.direction === 'up',
+                interval: NkTool.number(parseFloat(config.interval) || DEFAULTS.interval, 4, 1, 3600),
+                speed: NkTool.number(parseFloat(config.speed) || DEFAULTS.speed, 0.6, 0.1, 60),
+                loop: config.loop !== '0',
+                wrap: config.wrap === 'true',
+                marquee: config.marquee === 'true',
+                marqueeSpeed: NkTool.number(config.marquee_speed, 150, 20, 5000),
+                marqueePause: NkTool.number(config.marquee_pause, 1, 0, 3600)
+            };
+            const key = JSON.stringify(options);
+            if (key === playing) {
+                refit();
+                return;
             }
-        });
+            playing = key;
+            if (ticker) ticker.stop();
+            ticker = new Ticker(options);
+        },
 
-        initializeTicker(config);
+        form: (f) => {
+            f.bind((values) => { if (/^[\d.]+$/.test(values.size)) values.size += 'px'; });
+            const overflow = (values) => (values.wrap === 'true' ? 'wrap' : values.marquee === 'true' ? 'marquee' : 'cut');
+            const buttons = [['cut', '省略'], ['wrap', '換行'], ['marquee', '橫向捲動']].map(([mode, label]) => {
+                const node = window.NekoUI.el('button', {
+                    type: 'button',
+                    class: 'page-tab',
+                    onclick: () => f.patch({ wrap: String(mode === 'wrap'), marquee: String(mode === 'marquee') })
+                }, label);
+                f.bind((values) => node.setAttribute('aria-pressed', String(overflow(values) === mode)));
+                return node;
+            });
+            return [
+                f.section('文字', f.lines('text', { addLabel: '新增一則', hint: '從上到下輪流顯示，空白的會跳過。' })),
+                f.section('播放方式',
+                    f.grid(
+                        f.tabs('position', '位置', [
+                            { value: 'bottom', label: '畫面底部' },
+                            { value: 'top', label: '畫面頂部' }
+                        ]),
+                        f.tabs('direction', '換下一則的方向', [
+                            { value: 'up', label: '往上' },
+                            { value: 'down', label: '往下' }
+                        ]),
+                        f.tabs('align', '文字對齊', [
+                            { value: 'left', label: '靠左' },
+                            { value: 'center', label: '置中' },
+                            { value: 'right', label: '靠右' }
+                        ])),
+                    f.grid(
+                        f.number('interval', '每則停留時間', { min: 1, max: 3600, step: 0.5, unit: '秒' }),
+                        f.number('speed', '換下一則的動畫時間', { min: 0.1, max: 60, step: 0.1, unit: '秒' })),
+                    f.toggle('loop', '播完從第一則重來', { on: '1', off: '0' })),
+                f.section('文字太長時',
+                    f.field('顯示方式', window.NekoUI.el('div', { class: 'page-tabs', role: 'group', 'aria-label': '顯示方式' }, buttons)),
+                    f.field(null, f.grid(
+                        f.number('marquee_speed', '捲動速度', { min: 20, max: 5000, step: 10, unit: '像素/秒' }),
+                        f.number('marquee_pause', '捲完後停留', { min: 0, max: 3600, step: 0.5, unit: '秒' })), {
+                        when: (v) => overflow(v) === 'marquee',
+                        hint: '先停留「每則停留時間」，再捲到文字結尾。放得下的文字不會捲動。'
+                    })),
+                f.section('文字樣式',
+                    f.grid(f.font('font'), f.size('size'), f.color('font_color', '文字顏色')),
+                    f.grid(f.color('outline_color', '外框顏色'), f.number('outline_size', '外框粗細', { min: 0, max: 50, step: 0.5, unit: 'px' })))
+            ];
+        }
     });
 })();

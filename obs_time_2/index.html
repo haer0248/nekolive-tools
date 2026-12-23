@@ -1,162 +1,45 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant" data-clock="dateEmoji">
 
-    <head>
-        <title>時鐘 ◃ 網頁小工具 😺 tools.nekolive.net</title>
-        <meta name="robots" content="noindex, nofollow" />
-        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
+<head>
+    <meta charset="utf-8">
+    <title>時鐘：日期＋時間 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="author" content="猫又おにぎり (https://haer0248.me/)">
+    <meta name="theme-color" content="#91beff">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://tools-sync.nekolive.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <script src="/static/shared/theme.min.js" data-obs-mode></script>
+    <link rel="icon" href="https://haer0248.me/favicon.ico">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100..900&family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap">
+    <link rel="stylesheet" href="/static/shared/bootstrap-icons/bootstrap-icons.css">
+    <link rel="stylesheet" href="/static/shared/nk.min.css">
+    <link rel="stylesheet" href="/static/styles.min.css">
+    <link rel="stylesheet" href="/static/clock/clock.min.css">
+</head>
 
-        <meta charset="utf-8" />
-        <meta name="theme-color" content="#91beff" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+<body>
+    <section id="output"></section>
 
-        <link rel="icon" href="https://haer0248.me/favicon.ico" />
-        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
-    </head>
+    <div class="nk">
+        <main class="page">
+            <header class="page-header">
+                <h1>時鐘：日期＋時間</h1>
+                <p>一行顯示日期和時間，可以加上星期。</p>
+            </header>
+        </main>
+    </div>
 
-    <body>
-
-        <style>
-            @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100..900&family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap');
-
-            * {
-                margin: 0;
-                padding: 0;
-                box-sizing: border-box;
-                overflow: hidden;
-            }
-
-            body {
-                font-family: 'Roboto Mono', 'Noto Sans JP', monospace;
-            }
-
-            html,
-            body {
-                font-size: 150%;
-                width: 100%;
-                height: 100%;
-            }
-
-            [data-time] {
-                color: #ffffff;
-                justify-content: center;
-                display: flex;
-                align-items: center;
-                text-align: center;
-                height: 100vh;
-                text-shadow: rgba(0, 0, 0) 2px 2px 2px
-            }
-
-            pre {
-                color: #ffffff;
-                line-height: 1.5;
-            }
-
-            code {
-                border: solid;
-                border-radius: 0.25em;
-                padding-left: 2px;
-                padding-right: 2px;
-                color: #d63384;
-            }
-
-            .obs-hide {
-                display: none !important;
-            }
-        </style>
-
-        <pre id="help-text" class="obs-hide">[幫助] 使用方式請參考 <a href="https://github.com/haer0248/nekolive-tools/blob/main/obs_time_2/README.md" target="_blank" rel="noopener noreferrer">README.md</a></pre>
-        <div data-time></div>
-
-        <script>
-            function getUrlParams() {
-                const params = new URLSearchParams(window.location.search);
-                return {
-                    opacity: params.get('opacity'),
-                    week: params.get('week'),
-                    preview: params.get('preview')
-                };
-            }
-
-            function initializePage() {
-                const params = getUrlParams();
-
-                if (params.opacity !== 'none') {
-                    const opacity = params.opacity ? params.opacity / 10 : 0.4;
-                    document.body.style.backgroundColor = `rgba(0, 0, 0, ${opacity})`;
-                }
-
-                const userAgent = navigator.userAgent;
-                if (!userAgent.includes('OBS')) {
-                    document.getElementById('help-text').classList.remove('obs-hide');
-                }
-
-                let weeks;
-                switch (params.week) {
-                    case 'jp':
-                        weeks = ['日', '月', '火', '水', '木', '金', '土'];
-                        break;
-                    case 'tw':
-                        weeks = ['日', '一', '二', '三', '四', '五', '六'];
-                        break;
-                    default:
-                        weeks = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-                        break;
-                }
-
-                return { weeks, showWeek: !!params.week };
-            }
-
-            function startClock() {
-                const { weeks, showWeek } = initializePage();
-                const clock = document.querySelector('div[data-time]');
-
-                function pad(x) {
-                    return x < 10 ? '0' + x : x;
-                }
-
-                function updateTime() {
-                    const time = new Date();
-
-                    const Y = pad(time.getFullYear());
-                    const M = pad(time.getMonth() + 1);
-                    const D = pad(time.getDate());
-                    const h = pad(time.getHours());
-                    const m = pad(time.getMinutes());
-                    const s = pad(time.getSeconds());
-                    const day = time.getDay();
-
-                    let current_time = '';
-                    current_time += '📆 ' + [Y, M, D].join('/');
-
-                    if (showWeek) {
-                        current_time += ` ${weeks[day]} `;
-                    } else {
-                        current_time += '  ';
-                    }
-
-                    current_time += '🕒 ' + [h, m, s].join(':');
-
-                    clock.innerHTML = current_time;
-                }
-
-                updateTime();
-
-                setInterval(updateTime, 1000);
-            }
-
-            document.addEventListener('DOMContentLoaded', startClock);
-        </script>
-
-        <!-- Google tag (gtag.js) -->
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-E5D30J36L6"></script>
-        <script>
-            window.dataLayer = window.dataLayer || [];
-            function gtag() { dataLayer.push(arguments); }
-            gtag('js', new Date());
-
-            gtag('config', 'G-E5D30J36L6');
-        </script>
-    </body>
+    <script src="/static/shared/analytics.min.js"></script>
+    <script src="/static/shared/sync-server-config.js"></script>
+    <script src="/static/shared/sync-store.min.js"></script>
+    <script src="/static/shared/nk-ui.min.js"></script>
+    <script src="/static/shared/nk-form.min.js"></script>
+    <script src="/static/shared/nk-page.min.js"></script>
+    <script src="/static/clock/clock.min.js"></script>
+    <script src="/static/clock/legacy.min.js"></script>
+</body>
 
 </html>

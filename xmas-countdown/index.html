@@ -1,214 +1,41 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 
-    <head>
-        <title>聖誕節倒數計時（多款樣式） ◃ 網頁小工具 😺 tools.nekolive.net</title>
-        <meta name="robots" content="noindex, nofollow" />
-        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
-        <meta charset="utf-8" />
-        <meta name="theme-color" content="#91beff" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, shrink-to-fit=no" />
+<head>
+    <meta charset="utf-8">
+    <title>聖誕節倒數 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="author" content="猫又おにぎり (https://haer0248.me/)">
+    <meta name="theme-color" content="#91beff">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://tools-sync.nekolive.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <script src="/static/shared/theme.min.js"></script>
+    <link rel="icon" href="https://haer0248.me/favicon.ico">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap">
+    <link rel="stylesheet" href="/static/shared/bootstrap-icons/bootstrap-icons.css">
+    <link rel="stylesheet" href="/static/shared/nk.min.css">
+    <link rel="stylesheet" href="/static/styles.min.css">
+</head>
 
-        <link rel="icon" href="https://haer0248.me/favicon.ico" />
-        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
+<body>
+    <div class="nk">
+        <main class="page">
+            <header class="page-header">
+                <h1>聖誕節倒數</h1>
+                <p>倒數到聖誕節或平安夜，有雪夜、燈串、卡片、小橫條和純文字五種樣式。時間到會換成「聖誕快樂！」，12/26 起自動倒數到明年。</p>
+            </header>
+        </main>
+    </div>
 
-        <link rel="stylesheet" href="/static/styles.min.css" />
-        <style>
-            .xmas-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem 1.5rem; margin-bottom: 2rem; padding: 1rem 1.25rem; background: var(--bg2); border: 1px solid var(--border); }
-            .xmas-options .form-group { margin-bottom: 0; }
-            .xmas-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
-            @media (max-width: 860px) { .xmas-grid { grid-template-columns: 1fr; } }
-            .xmas-item { background: var(--bg2); border: 1px solid var(--border); display: flex; flex-direction: column; }
-            .xmas-item.is-wide { grid-column: 1 / -1; }
-            .xmas-preview { position: relative; background: #000; overflow: hidden; }
-            .xmas-preview.is-checker { background: repeating-conic-gradient(#2a2a32 0 25%, #1c1c21 0 50%) 0 0 / 20px 20px; }
-            .xmas-preview iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
-            .xmas-meta { padding: 0.85rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
-            .xmas-name { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-            .xmas-name b { font-size: 1rem; color: var(--text); }
-            .xmas-name span { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
-            .xmas-desc { font-size: 0.83rem; color: var(--text-muted); margin: 0; }
-            .xmas-url { display: flex; gap: 0.5rem; }
-            .xmas-url input { flex: 1; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
-            #xmasCustomDate { margin-top: 0.5rem; }
-            .xmas-options .radio-group { flex-direction: column; align-items: flex-start; gap: 0.2rem; }
-            .xmas-options .radio-label { margin: 0; }
-        </style>
-    </head>
-
-    <body>
-
-        <div id="mainContent">
-            <nav class="site-nav">
-                <div class="site-nav-inner">
-                    <a href="https://tools.nekolive.net/" class="site-nav-brand">線上小工具</a>
-                </div>
-            </nav>
-
-            <div class="page-wide">
-                <h1 class="page-title">聖誕節倒數計時（多款樣式）</h1>
-
-                <div class="callout info">
-                    四種聖誕風格的倒數，可以直接開來看，也可以把網址貼到 OBS 的瀏覽器來源。勾選背景透明後只會留下倒數本身，畫面會自動縮放到來源大小。聖誕節當天會改顯示「聖誕快樂」，過了之後自動倒數到明年。
-                </div>
-
-                <div class="xmas-options">
-                    <div class="form-group">
-                        <label>倒數到</label>
-                        <div class="radio-group">
-                            <label class="radio-label"><input type="radio" name="xmasTarget" value="day" checked> 聖誕節 12/25</label>
-                            <label class="radio-label"><input type="radio" name="xmasTarget" value="eve"> 平安夜 12/24</label>
-                            <label class="radio-label"><input type="radio" name="xmasTarget" value="custom"> 自訂日期</label>
-                        </div>
-                        <input type="date" id="xmasCustomDate" class="hidden">
-                    </div>
-                    <div class="form-group">
-                        <label for="xmasTitle">標題</label>
-                        <input type="text" id="xmasTitle" maxlength="40" placeholder="留空使用預設文字">
-                    </div>
-                    <div class="form-group">
-                        <label for="xmasSnow">下雪</label>
-                        <select id="xmasSnow">
-                            <option value="">依樣式預設</option>
-                            <option value="1">開啟</option>
-                            <option value="0">關閉</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>OBS</label>
-                        <label class="radio-label"><input type="checkbox" id="xmasTransparent"> 背景透明</label>
-                    </div>
-                </div>
-
-                <div class="xmas-grid" id="xmasGrid"></div>
-            </div>
-
-            <footer class="site-footer">
-                <div class="site-footer-inner">
-                    Made with 🩵 <a href="https://haer0248.me/" target="_blank" rel="noopener noreferrer">猫又おにぎり (NekomataOnigiri)</a> • Powered by <a href="https://nekolive.net/" target="_blank" rel="noopener noreferrer">Nekolive.net</a>
-                </div>
-            </footer>
-        </div>
-
-        <script>
-            (() => {
-                const STYLES = [
-                    { key: 'snow', name: '雪夜', size: '1280 × 720', w: 1280, h: 720, desc: '深藍夜空飄著雪，四格數字上積了一層雪。', wide: true },
-                    { key: 'lights', name: '聖誕燈串', size: '1280 × 720', w: 1280, h: 720, desc: '頂端掛一排會閃的彩色燈泡，天數放大顯示。', wide: true },
-                    { key: 'card', name: '聖誕卡片', size: '720 × 720', w: 720, h: 720, desc: '紅白拐杖糖邊框的卡片，適合放在畫面角落。' },
-                    { key: 'bar', name: '小橫條', size: '580 × 124', w: 580, h: 124, desc: '一行就看完，放在直播畫面上方或下方剛好。' }
-                ];
-
-                const grid = document.getElementById('xmasGrid');
-                const titleEl = document.getElementById('xmasTitle');
-                const snowEl = document.getElementById('xmasSnow');
-                const transparentEl = document.getElementById('xmasTransparent');
-                const dateEl = document.getElementById('xmasCustomDate');
-                const base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'obs.html';
-                const items = [];
-
-                STYLES.forEach(s => {
-                    const item = document.createElement('div');
-                    item.className = 'xmas-item' + (s.wide ? ' is-wide' : '');
-
-                    const preview = document.createElement('div');
-                    preview.className = 'xmas-preview';
-                    preview.style.aspectRatio = `${s.w} / ${s.h}`;
-                    const iframe = document.createElement('iframe');
-                    iframe.loading = 'lazy';
-                    iframe.title = s.name;
-                    preview.appendChild(iframe);
-
-                    const meta = document.createElement('div');
-                    meta.className = 'xmas-meta';
-
-                    const name = document.createElement('div');
-                    name.className = 'xmas-name';
-                    const b = document.createElement('b');
-                    b.textContent = s.name;
-                    const size = document.createElement('span');
-                    size.textContent = '建議尺寸 ' + s.size;
-                    name.append(b, size);
-
-                    const desc = document.createElement('p');
-                    desc.className = 'xmas-desc';
-                    desc.textContent = s.desc;
-
-                    const row = document.createElement('div');
-                    row.className = 'xmas-url';
-                    const input = document.createElement('input');
-                    input.type = 'text';
-                    input.readOnly = true;
-                    const copy = document.createElement('button');
-                    copy.type = 'button';
-                    copy.className = 'btn btn-sm';
-                    copy.textContent = '複製';
-                    copy.addEventListener('click', () => {
-                        navigator.clipboard.writeText(input.value).then(() => {
-                            copy.textContent = '已複製';
-                            setTimeout(() => { copy.textContent = '複製'; }, 1500);
-                        });
-                    });
-                    const open = document.createElement('a');
-                    open.className = 'btn btn-sm btn-primary';
-                    open.target = '_blank';
-                    open.rel = 'noopener';
-                    open.textContent = '開啟';
-                    row.append(input, copy, open);
-
-                    meta.append(name, desc, row);
-                    item.append(preview, meta);
-                    grid.appendChild(item);
-                    items.push({ s, iframe, input, open, preview });
-                });
-
-                function buildQuery(style) {
-                    const q = new URLSearchParams();
-                    q.set('style', style);
-                    const mode = document.querySelector('input[name="xmasTarget"]:checked').value;
-                    if (mode === 'eve') q.set('target', 'eve');
-                    if (mode === 'custom' && dateEl.value) q.set('target', dateEl.value);
-                    const title = titleEl.value.trim();
-                    if (title) q.set('title', title);
-                    if (snowEl.value !== '') q.set('snow', snowEl.value);
-                    if (transparentEl.checked) q.set('transparent', '1');
-                    return q.toString();
-                }
-
-                function update() {
-                    const mode = document.querySelector('input[name="xmasTarget"]:checked').value;
-                    dateEl.classList.toggle('hidden', mode !== 'custom');
-                    items.forEach(({ s, iframe, input, open, preview }) => {
-                        const url = base + '?' + buildQuery(s.key);
-                        input.value = url;
-                        open.href = url;
-                        preview.classList.toggle('is-checker', transparentEl.checked);
-                        if (iframe.src !== url) iframe.src = url;
-                    });
-                }
-
-                let timer = null;
-                const later = () => {
-                    clearTimeout(timer);
-                    timer = setTimeout(update, 400);
-                };
-
-                document.querySelectorAll('input[name="xmasTarget"]').forEach(el => el.addEventListener('change', update));
-                [snowEl, transparentEl, dateEl].forEach(el => el.addEventListener('change', update));
-                titleEl.addEventListener('input', later);
-                update();
-            })();
-        </script>
-
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-E5D30J36L6"></script>
-        <script>
-            window.dataLayer = window.dataLayer || [];
-            function gtag() { dataLayer.push(arguments); }
-            gtag('js', new Date());
-
-            gtag('config', 'G-E5D30J36L6');
-        </script>
-
-    </body>
+    <script src="/static/shared/analytics.min.js"></script>
+    <script src="/static/shared/sync-server-config.js"></script>
+    <script src="/static/shared/sync-store.min.js"></script>
+    <script src="/static/shared/nk-ui.min.js"></script>
+    <script src="/static/shared/nk-form.min.js"></script>
+    <script src="/static/shared/nk-page.min.js"></script>
+    <script src="/static/xmas-countdown/scene.min.js"></script>
+    <script src="/static/xmas-countdown/app.min.js"></script>
+</body>
 
 </html>

@@ -1,175 +1,26 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 
-    <head>
-        <title>OBS 滾動文字 ◃ 網頁小工具 😺 tools.nekolive.net</title>
-        <meta name="robots" content="noindex, nofollow" />
-        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
+<head>
+    <meta charset="utf-8">
+    <title>滾動字幕 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="author" content="猫又おにぎり (https://haer0248.me/)">
+    <meta name="theme-color" content="#91beff">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://tools-sync.nekolive.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <script src="/static/shared/theme.min.js" data-obs-mode></script>
+    <link rel="icon" href="https://haer0248.me/favicon.ico">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap">
+    <link rel="stylesheet" href="/static/shared/bootstrap-icons/bootstrap-icons.css">
+    <link rel="stylesheet" href="/static/shared/nk.min.css">
+    <link rel="stylesheet" href="/static/styles.min.css">
+    <link rel="stylesheet" href="/static/scroll-text/style.min.css">
+</head>
 
-        <meta charset="utf-8" />
-        <meta name="theme-color" content="#91beff" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
-
-        <link rel="icon" href="https://haer0248.me/favicon.ico" />
-        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
-
-        <link rel="stylesheet" href="https://widgets.nekolive.net/assets/bootstrap.min.css" />
-        
-        <link rel="stylesheet" href="/static/scroll-text/style.min.css" />
-        <script src="https://widgets.nekolive.net/assets/outline.js"></script>
-    </head>
-
-    <body>
-        <div class="container" id="content">
-            <div class="row">
-                <div class="col-lg-2"></div>
-                <div class="col-lg-8">
-                    <div class="card">
-                        <div class="card-body">
-                            <div class="alert alert-info">
-                                【幫助模式】幫助模式已自動啟用，在 OBS 使用此幫助將會自動隱藏，無需輸入任何設定。
-                            </div>
-
-                            <form id="scrollTextForm">
-                                <div class="mb-3">
-                                    <label for="position" class="form-label">顯示位置</label>
-                                    <select name="position" id="position" class="form-control">
-                                        <option value="bottom">畫面底部</option>
-                                        <option value="top">畫面頂部</option>
-                                    </select>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="text" class="form-label">文字（每則一行）</label>
-                                    <button class="btn btn-outline-success btn-sm" type="button" id="add-text">新增</button>
-                                    <p class="form-text">設定已改用雲端/本機儲存，不再受網址長度限制，想輸入多長都可以。</p>
-                                    <div id="text-list">
-                                        <div class="input-group mb-1" data-id="0">
-                                            <input type="text" name="text-pre[]" class="form-control text-input" placeholder="第一則文字" value="歡迎來到直播間！">
-                                            <button class="btn btn-outline-danger del-text" type="button" data-id="0">刪除</button>
-                                        </div>
-                                        <div class="input-group mb-1" data-id="1">
-                                            <input type="text" name="text-pre[]" class="form-control text-input" placeholder="第二則文字" value="記得按下追隨與訂閱">
-                                            <button class="btn btn-outline-danger del-text" type="button" data-id="1">刪除</button>
-                                        </div>
-                                        <div class="input-group mb-1" data-id="2">
-                                            <input type="text" name="text-pre[]" class="form-control text-input" placeholder="第三則文字" value="感謝大家的支持">
-                                            <button class="btn btn-outline-danger del-text" type="button" data-id="2">刪除</button>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="direction" class="form-label">滾動方向</label>
-                                    <select name="direction" id="direction" class="form-control">
-                                        <option value="up">往上滾動（下一則從下方進入）</option>
-                                        <option value="down">往下滾動（下一則從上方進入）</option>
-                                    </select>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="align" class="form-label">文字對齊</label>
-                                    <select name="align" id="align" class="form-control">
-                                        <option value="center">置中</option>
-                                        <option value="left">靠左</option>
-                                        <option value="right">靠右</option>
-                                    </select>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="interval" class="form-label">每則停留秒數</label>
-                                    <input type="number" step="0.5" min="1" class="form-control" id="interval" name="interval" value="4" placeholder="4">
-                                    <p class="form-text">每則文字顯示多久後才切換到下一則，預設 4 秒</p>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="speed" class="form-label">切換過渡秒數</label>
-                                    <input type="number" step="0.1" min="0.1" class="form-control" id="speed" name="speed" value="0.6" placeholder="0.6">
-                                    <p class="form-text">滾動切換的動畫時間，預設 0.6 秒</p>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="loop" class="form-label">循環播放</label>
-                                    <select name="loop" id="loop" class="form-control">
-                                        <option value="1">是（預設，播完後從第一則重新開始）</option>
-                                        <option value="0">否（播完最後一則後停止）</option>
-                                    </select>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="wrap" class="form-label">文字自動換行</label>
-                                    <select name="wrap" id="wrap" class="form-control">
-                                        <option value="false">否（預設，超出範圍將自動省略）</option>
-                                        <option value="true">是（單則文字可換行顯示）</option>
-                                    </select>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="font_color" class="form-label">文字顏色</label>
-                                    <div class="input-group mb-3">
-                                        <span class="input-group-text">
-                                            <input type="color" class="form-control form-control-color" id="fontColorPicker" value="#000000">
-                                        </span>
-                                        <input type="text" class="form-control" placeholder="#000000" id="font_color" name="font_color" value="#000000">
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="font" class="form-label">字體</label>
-                                    <input type="text" class="form-control" id="font" name="font" value="'Noto Sans TC', sans-serif" placeholder="'Noto Sans TC', sans-serif">
-                                    <p class="form-text">您的電腦中必須要有字體檔案。</p>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="size" class="form-label">大小</label>
-                                    <input type="text" class="form-control" id="size" name="size" value="200%" placeholder="200%">
-                                    <p class="form-text">預設 200%，請輸入單位 <code>px</code>, <code>em</code> 或使用 <code>%</code></p>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="outline_color" class="form-label">外框顏色</label>
-                                    <div class="input-group mb-3">
-                                        <span class="input-group-text">
-                                            <input type="color" class="form-control form-control-color" id="outlineColorPicker" value="#ffffff">
-                                        </span>
-                                        <input type="text" class="form-control" placeholder="#ffffff" id="outline_color" name="outline_color" value="#ffffff">
-                                    </div>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="size" class="form-label">外框寬度</label>
-                                    <input type="text" class="form-control" id="outline_size" name="outline_size" value="3" placeholder="3">
-                                    <p class="form-text">預設 3，單位 <code>px</code></p>
-                                </div>
-
-                                <button type="button" id="generatePreview" class="btn btn-success">儲存並套用設定</button>
-                                <p class="form-text">按下後畫面預覽會立即更新；如果已經設定雲端同步，OBS 裡的來源畫面也會同步更新，不需要重新貼網址。</p>
-
-                                <div class="mb-3 mt-3">
-                                    <label for="obsUrl" class="form-label">OBS 瀏覽器來源網址（只需要貼一次）</label>
-                                    <div class="input-group">
-                                        <input type="text" class="form-control" readonly id="obsUrl">
-                                        <button class="btn btn-outline-secondary" type="button" id="toggleObsUrl">顯示</button>
-                                        <button class="btn btn-outline-secondary" type="button" id="copyObsUrl">複製</button>
-                                    </div>
-                                    <p class="form-text">把這個網址貼到 OBS 的「瀏覽器」來源即可，之後在這裡調整設定會自動同步過去，不用再重貼網址。</p>
-                                </div>
-
-                                <details class="mb-3">
-                                    <summary class="form-text" style="cursor:pointer;">進階：沒有設定雲端同步？改用傳統網址參數</summary>
-                                    <p class="form-text mt-2">傳統網址參數（受瀏覽器 <code>2,048</code> 字元長度限制，僅建議在尚未設定雲端同步時使用）：</p>
-                                    <textarea class="form-control" readonly id="preview" cols="30" rows="3"></textarea>
-                                </details>
-
-                                <div id="syncPanelMount"></div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-lg-2"></div>
-            </div>
-        </div>
-
+<body>
+    <div id="output">
         <div class="main-box" id="mainBox">
             <div class="main-content">
                 <div class="ticker-viewport" id="tickerViewport">
@@ -177,12 +28,24 @@
                 </div>
             </div>
         </div>
+    </div>
 
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
-        <script src="/static/shared/sync-server-config.js"></script>
-        <script src="/static/shared/sync-store.js"></script>
-        <script src="/static/shared/sync-panel.js"></script>
-        <script src="/static/scroll-text/app.min.js"></script>
-    </body>
+    <div class="nk">
+        <main class="page">
+            <header class="page-header">
+                <h1>滾動字幕</h1>
+                <p>一次顯示一則文字，時間到就往上或往下換下一則。</p>
+            </header>
+        </main>
+    </div>
+
+    <script src="/static/shared/analytics.min.js"></script>
+    <script src="/static/shared/sync-server-config.js"></script>
+    <script src="/static/shared/sync-store.min.js"></script>
+    <script src="/static/shared/nk-ui.min.js"></script>
+    <script src="/static/shared/nk-form.min.js"></script>
+    <script src="/static/shared/nk-page.min.js"></script>
+    <script src="/static/scroll-text/app.min.js"></script>
+</body>
 
 </html>

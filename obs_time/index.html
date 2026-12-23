@@ -1,104 +1,45 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant" data-clock="simple">
 
-    <head>
-        <title>時鐘 ◃ 網頁小工具 😺 tools.nekolive.net</title>
-        <meta name="robots" content="noindex, nofollow" />
-        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
+<head>
+    <meta charset="utf-8">
+    <title>時鐘：簡約方塊 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="author" content="猫又おにぎり (https://haer0248.me/)">
+    <meta name="theme-color" content="#91beff">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://tools-sync.nekolive.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <script src="/static/shared/theme.min.js" data-obs-mode></script>
+    <link rel="icon" href="https://haer0248.me/favicon.ico">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Signika+Negative&display=swap">
+    <link rel="stylesheet" href="/static/shared/bootstrap-icons/bootstrap-icons.css">
+    <link rel="stylesheet" href="/static/shared/nk.min.css">
+    <link rel="stylesheet" href="/static/styles.min.css">
+    <link rel="stylesheet" href="/static/clock/clock.min.css">
+</head>
 
-        <meta charset="utf-8" />
-        <meta name="theme-color" content="#91beff" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+<body>
+    <section id="output"></section>
 
-        <link rel="icon" href="https://haer0248.me/favicon.ico" />
-        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
+    <div class="nk">
+        <main class="page">
+            <header class="page-header">
+                <h1>時鐘：簡約方塊</h1>
+                <p>灰色方塊加白字，只顯示時和分。</p>
+            </header>
+        </main>
+    </div>
 
-        <link rel="stylesheet" href="https://widgets.nekolive.net/assets/bootstrap.min.css" />
-    </head>
-
-    <body>
-
-        <style>
-            @import url('https://fonts.googleapis.com/css2?family=Signika+Negative&display=swap');
-
-            * {
-                margin: 0;
-                box-sizing: border-box;
-                overflow: hidden;
-            }
-
-            html,
-            body {
-                width: 100%;
-                height: 100%;
-            }
-
-            body {
-                font-size: 76%;
-                font-family: 'Signika Negative', sans-serif;
-            }
-
-            div {
-                width: 250px;
-                height: 100px;
-                background: white;
-                font-size: 5em;
-                color: #FFFFFF;
-
-                position: absolute;
-                left: 50%;
-                top: 50%;
-                margin-left: -125px;
-                margin-top: -50px;
-
-                text-align: center;
-                line-height: 100px;
-
-                background-color: #707070;
-                border-radius: 15px;
-
-                font-weight: bold;
-            }
-        </style>
-
-        <div data-time></div>
-
-        <script>
-            function startClock() {
-                const clock = document.querySelector('div[data-time]');
-
-                function pad(x) {
-                    return x < 10 ? '0' + x : x;
-                }
-
-                function updateTime() {
-                    const time = new Date();
-
-                    const h = pad(time.getHours());
-                    const m = pad(time.getMinutes());
-
-                    let current_time = '';
-                    current_time += [h, m].join(':');
-                    clock.innerHTML = current_time;
-                }
-
-                updateTime();
-
-                setInterval(updateTime, 1000);
-            }
-
-            document.addEventListener('DOMContentLoaded', startClock);
-        </script>
-
-        <!-- Google tag (gtag.js) -->
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-E5D30J36L6"></script>
-        <script>
-            window.dataLayer = window.dataLayer || [];
-            function gtag() { dataLayer.push(arguments); }
-            gtag('js', new Date());
-
-            gtag('config', 'G-E5D30J36L6');
-        </script>
-    </body>
+    <script src="/static/shared/analytics.min.js"></script>
+    <script src="/static/shared/sync-server-config.js"></script>
+    <script src="/static/shared/sync-store.min.js"></script>
+    <script src="/static/shared/nk-ui.min.js"></script>
+    <script src="/static/shared/nk-form.min.js"></script>
+    <script src="/static/shared/nk-page.min.js"></script>
+    <script src="/static/clock/clock.min.js"></script>
+    <script src="/static/clock/legacy.min.js"></script>
+</body>
 
 </html>

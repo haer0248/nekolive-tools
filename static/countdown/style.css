@@ -1,22 +1,32 @@
 /*! @license Custom Non-Commercial | (c) 2026 Nekolive.net | contact@nekolive.net */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@100..900&display=swap');
-
-*,
-*::before,
-*::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
+html.is-obs {
+    color-scheme: normal;
 }
 
 body {
-    font-family: "Noto Sans JP", sans-serif;
-    background: #f5f5f0;
-    color: #1a1a1a;
     min-height: 100vh;
     display: flex;
     align-items: center;
     justify-content: center;
+    color: #1a1a1a;
+    font-family: "Noto Sans JP", sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+html:not(.is-obs) body {
+    display: block;
+}
+
+.nk .card {
+    display: block;
+    border: 0;
+    color: inherit;
+    transition: none;
+}
+
+#output {
+    display: contents;
 }
 
 .card {
@@ -28,8 +38,13 @@ body {
     flex-direction: column;
     align-items: center;
     gap: 2rem;
+    box-sizing: border-box;
+    min-width: 0;
+    color: #212529;
+    word-wrap: break-word;
     box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-    transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.15s ease;
+    transform-origin: center center;
 }
 
 .card.with-days {
@@ -38,6 +53,10 @@ body {
 
 .card.with-days-3 {
     width: 600px;
+}
+
+.card.with-days-4 {
+    width: 660px;
 }
 
 .title {
@@ -67,6 +86,7 @@ body {
 }
 
 .digit-box {
+    box-sizing: border-box;
     width: 52px;
     height: 72px;
     background: #f2f0eb;
@@ -131,12 +151,6 @@ body {
     user-select: none;
 }
 
-.subtitle {
-    font-size: 13px;
-    color: #aaa;
-    min-height: 18px;
-}
-
 .celebrate {
     display: none;
     flex-direction: column;
@@ -184,167 +198,4 @@ body {
 .copyright {
     opacity: .1;
     font-size: 80%;
-}
-
-#generator {
-    display: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    padding: 2rem;
-}
-
-.gen-card {
-    background: #ffffff;
-    border: 0.5px solid rgba(0, 0, 0, 0.1);
-    border-radius: 16px;
-    padding: 2.5rem 2.5rem 2rem;
-    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
-    width: 100%;
-    max-width: 480px;
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-}
-
-.gen-card h2 {
-    font-size: 20px;
-    font-weight: 600;
-    color: #1a1a1a;
-    margin-bottom: 0.25rem;
-}
-
-.gen-field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.gen-field label {
-    font-size: 12px;
-    font-weight: 500;
-    color: #888;
-    letter-spacing: 0.04em;
-}
-
-.gen-field input[type="text"],
-.gen-field input[type="password"],
-.gen-field input[type="datetime-local"] {
-    border: 1px solid rgba(0, 0, 0, 0.12);
-    border-radius: 8px;
-    padding: 9px 12px;
-    font-size: 14px;
-    font-family: inherit;
-    color: #1a1a1a;
-    background: #fafaf8;
-    outline: none;
-    transition: border-color 0.15s;
-}
-
-.gen-field input:focus {
-    border-color: #888;
-    background: #fff;
-}
-
-.gen-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
-}
-
-.gen-check {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: #666;
-    cursor: pointer;
-}
-
-.gen-check input {
-    cursor: pointer;
-}
-
-.gen-btn {
-    background: #1a1a1a;
-    color: #fff;
-    border: none;
-    border-radius: 8px;
-    padding: 11px 0;
-    font-size: 14px;
-    font-weight: 500;
-    font-family: inherit;
-    cursor: pointer;
-    transition: background 0.15s;
-}
-
-.gen-btn:hover {
-    background: #333;
-}
-
-.gen-result {
-    display: none;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.gen-url-box {
-    background: #f2f0eb;
-    border-radius: 8px;
-    padding: 10px 12px;
-    font-size: 12px;
-    color: #555;
-    word-break: break-all;
-    line-height: 1.6;
-}
-
-.gen-actions {
-    display: flex;
-    gap: 8px;
-}
-
-.gen-actions button {
-    flex: 1;
-    background: transparent;
-    border: 1px solid rgba(0, 0, 0, 0.15);
-    border-radius: 8px;
-    padding: 8px 0;
-    font-size: 13px;
-    font-family: inherit;
-    color: #333;
-    cursor: pointer;
-    transition: background 0.15s;
-}
-
-.gen-actions button:hover {
-    background: #f2f0eb;
-}
-
-.gen-toggle {
-    display: flex;
-    background: #f2f0eb;
-    border-radius: 8px;
-    padding: 3px;
-    gap: 3px;
-}
-
-.gen-toggle-btn {
-    flex: 1;
-    border: none;
-    border-radius: 6px;
-    padding: 8px 0;
-    font-size: 13px;
-    font-family: inherit;
-    font-weight: 500;
-    color: #888;
-    background: transparent;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-}
-
-.gen-toggle-btn.active {
-    background: #fff;
-    color: #1a1a1a;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }

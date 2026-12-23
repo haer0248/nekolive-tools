@@ -1,293 +1,81 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 
-    <head>
-        <title>小工具首頁 ◃ 網頁小工具 😺 tools.nekolive.net</title>
-        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, shrink-to-fit=no" />
+<head>
+    <meta charset="utf-8">
+    <title>小工具首頁 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="author" content="猫又おにぎり (https://haer0248.me/)">
+    <meta name="theme-color" content="#91beff">
+    <meta property="article:author" content="猫又おにぎり (https://haer0248.me/)">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://tools.nekolive.net/">
+    <meta property="og:title" content="網頁小工具 😺 tools.nekolive.net">
+    <meta property="og:site_name" content="網頁小工具 😺 tools.nekolive.net">
+    <meta property="og:image" content="https://haer0248.me/assets/images/open-graph.png">
+    <meta property="og:image:alt" content="猫又おにぎり，自由工作者，一隻在家裡工作的貓，喜歡打開 VSCode 亂寫東西。">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:description" content="毫無反應，就是一些沒啥用的小工具。">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@haer0248">
+    <meta name="twitter:creator" content="@haer0248">
+    <meta name="twitter:title" content="網頁小工具 😺 tools.nekolive.net">
+    <meta name="twitter:description" content="毫無反應，就是一些沒啥用的小工具。">
+    <meta name="twitter:url" content="https://tools.nekolive.net/">
+    <meta name="twitter:image" content="https://haer0248.me/assets/images/open-graph.png">
+    <meta name="twitter:image:alt" content="猫又おにぎり，自由工作者，一隻在家裡工作的貓，喜歡打開 VSCode 亂寫東西。">
+    <link rel="canonical" href="https://tools.nekolive.net/">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://tools-sync.nekolive.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <script src="/static/shared/theme.min.js"></script>
+    <link rel="icon" href="https://haer0248.me/favicon.ico">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap">
+    <link rel="stylesheet" href="/static/shared/bootstrap-icons/bootstrap-icons.css">
+    <link rel="stylesheet" href="/static/shared/nk.min.css">
+    <link rel="stylesheet" href="/static/styles.min.css">
+</head>
 
-        <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-        <meta http-equiv="Content-Type" content="text/html" charset="uft-8" />
+<body>
+    <div class="nk">
+        <main class="page">
+            <header class="page-header">
+                <h1>小工具</h1>
+                <p>給創作者用的 OBS 畫面和小工具，打開就能用，不用註冊。</p>
+            </header>
+            <div id="tools"></div>
 
-        <link rel="icon" href="https://haer0248.me/favicon.ico" />
-        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
+            <section class="section">
+                <h2 class="section-title">怎麼放進 OBS</h2>
+                <ol>
+                    <li>打開小工具，調整設定後按「儲存並套用」。</li>
+                    <li>複製頁面上的「OBS 瀏覽器來源」網址，在 OBS 新增瀏覽器來源後貼上，只需要貼一次。</li>
+                    <li>之後要改設定，回到同一個頁面修改，OBS 裡的畫面會自動更新。</li>
+                </ol>
+            </section>
 
-        <link rel="canonical" href="https://tools.nekolive.net/" />
-        <link rel="stylesheet" href="static/styles.min.css" />
+            <section class="section">
+                <h2 class="section-title">常見問題</h2>
+                <details>
+                    <summary>設定存在哪裡？</summary>
+                    <p>存在你的瀏覽器，也會存到我們的同步伺服器，OBS 才能即時更新。OBS 網址裡有一組配對碼，拿到的人就能改你的畫面，請不要公開。不小心外流時，到<a href="/settings/">雲端儲存與備份</a>產生新的配對碼。</p>
+                </details>
+                <details>
+                    <summary>怎麼找回舊設定？</summary>
+                    <p>在 OBS 複製瀏覽器來源的網址，貼到瀏覽器，刪掉網址裡的 <code>obs=1</code> 再打開，設定就會帶進頁面，按儲存就能繼續使用。</p>
+                </details>
+                <details>
+                    <summary>可以自己改樣式嗎？</summary>
+                    <p>可以。用 OBS 瀏覽器來源的「自訂 CSS」，各個工具的說明在 <a href="https://github.com/haer0248/nekolive-tools" target="_blank" rel="noopener">GitHub</a> 對應資料夾的 README.md。</p>
+                </details>
+            </section>
+        </main>
+    </div>
 
-        <meta property="article:author" content="猫又おにぎり (https://haer0248.me/)" />
-        <meta property="og:type" content="website">
-        <meta property="og:url" content="https://tools.nekolive.net/">
-        <meta property="og:title" content="網頁小工具 😺 tools.nekolive.net">
-        <meta property="og:site_name" content="網頁小工具 😺 tools.nekolive.net">
-        <meta property="og:image" content="https://haer0248.me/assets/images/open-graph.png" />
-        <meta property="og:image:alt" content="猫又おにぎり，自由工作者，一隻在家裡工作的貓，喜歡打開 VSCode 亂寫東西。" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-        <meta property="og:description" content="毫無反應，就是一些沒啥用的小工具。">
-
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:site" content="@haer0248" />
-        <meta name="twitter:creator" content="@haer0248" />
-        <meta name="twitter:title" content="網頁小工具 😺 tools.nekolive.net" />
-        <meta name="twitter:description" content="毫無反應，就是一些沒啥用的小工具。" />
-        <meta name="twitter:url" content="https://tools.nekolive.net/" />
-        <meta name="twitter:image" content="https://haer0248.me/assets/images/open-graph.png" />
-        <meta name="twitter:image:alt" content="猫又おにぎり，自由工作者，一隻在家裡工作的貓，喜歡打開 VSCode 亂寫東西。" />
-        <meta property="twitter:domain" content="haer0248.me" />
-    </head>
-
-    <body>
-
-        <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KB23BL7Z" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-
-        <a href="https://github.com/haer0248/nekolive-tools" class="github-corner" aria-label="View source on GitHub"><svg width="80" height="80" viewBox="0 0 250 250" style="fill:#151513; color:#fff; position: absolute; top: 0; border: 0; right: 0;" aria-hidden="true">
-                <path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z" />
-                <path d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor" style="transform-origin: 130px 106px;" class="octo-arm" />
-                <path d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor" class="octo-body" />
-            </svg></a>
-        <style>
-            .github-corner:hover .octo-arm {
-                animation: octocat-wave 560ms ease-in-out
-            }
-
-            @keyframes octocat-wave {
-
-                0%,
-                100% {
-                    transform: rotate(0)
-                }
-
-                20%,
-                60% {
-                    transform: rotate(-25deg)
-                }
-
-                40%,
-                80% {
-                    transform: rotate(10deg)
-                }
-            }
-
-            @media (max-width:500px) {
-                .github-corner:hover .octo-arm {
-                    animation: none
-                }
-
-                .github-corner .octo-arm {
-                    animation: octocat-wave 560ms ease-in-out
-                }
-            }
-        </style>
-
-        <div id="mainContent">
-            <nav class="site-nav">
-                <div class="site-nav-inner">
-                    <a href="https://tools.nekolive.net/" class="site-nav-brand">線上小工具</a>
-                </div>
-            </nav>
-
-            <div class="page">
-                <div class="callout">
-                    分類為<strong>「OBS 用小工具」</strong>可以直接在 OBS 上開啟一個瀏覽器來源並輸入進去。
-                </div>
-
-                <div class="callout info">
-                    <h3>【全新】離線版本小工具</h3>
-                    <p><a href="https://offline-app-update.nekolive.net/" target="_blank" rel="noopener noreferrer">您可以前往這邊進行下載</a>，資料將會保存於您的設備中。若您不想要使用雲端儲存版本，可以試試看離線版，支援即時更新。</p>
-                </div>
-
-                <div class="callout info">
-                    <h3>🌐 是什麼意思？</h3>
-                    <p>若前方有這個符號表示在 Github 上有客製化教學可閱讀，請前往 <a href="https://github.com/haer0248/nekolive-tools" target="_blank" rel="noopener noreferrer">haer0248/nekolive-tools</a> 點進對應的資料夾閱讀 README.md！</p>
-                    <h3>☁️ 雲端儲存是什麼？</h3>
-                    <p>我們設立了一台背景伺服器作為同步與儲存，只要在瀏覽器進行設定，OBS 貼上相同配對碼的網址，就可以即時同步資料，不需要再手動更新網址！<br>
-                        配對碼<strong>請不要外流，不然每個人都可以幫你更新！</strong>，若不慎外流請點選設定頁面中的「產生新碼」，並更新的 OBS 瀏覽器網址。</p>
-                    <h4>雲端儲存的好處是什麼？</h4>
-                    <ul>
-                        <li>即時更新：在設定頁面修改，儲存或自動同步上伺服器，OBS 自動抓取資料，無需變更網址。</li>
-                        <li>網址不會過長：網址其實有最長的限制，透過雲端儲存的方式取得資料就可以不用擔心資料因為過長無法正常讀取。</li>
-                        <li>任何版本 OBS 都支援！</li>
-                    </ul>
-                    <h3>❓ 如何取回舊設定</h3>
-                    <p>開啟 OBS 瀏覽器，複製已經存在的 OBS 網址到瀏覽器，將網址最後方的 <kbd>&obs=1</kbd> 刪除，即可恢復已設定資料。</p>
-                </div>
-
-                <div id="content"></div>
-            </div>
-
-
-            <script>
-                const years = new Date().getFullYear() + 1;
-                const sites = [{
-                    name: "創作者小工具",
-                    style: "purple"
-                }, {
-                    name: "Twitch 訂閱者抽獎",
-                    url: "/twitch-lottery"
-                }, {
-                    name: "OBS 用小工具",
-                    style: "purple"
-                }, {
-                    name: "時鐘",
-                    url: "/obs_time"
-                }, {
-                    name: "🌐 時鐘",
-                    url: "/obs_time_2"
-                }, {
-                    name: "時鐘",
-                    url: "/obs_time_3"
-                }, {
-                    name: "🌐 時鐘",
-                    url: "/obs_time_4"
-                }, {
-                    name: "時鐘",
-                    url: "/obs_time_5"
-                }, {
-                    name: "☁️ 時鐘（七段顯示器）",
-                    url: "/digital-time"
-                }, {
-                    name: "☁️ 🌐 輸入中跑馬燈",
-                    url: "/obs"
-                }, {
-                    name: "☁️ 🌐 滿版跑馬燈",
-                    url: "/obs_marquee"
-                }, {
-                    name: "☁️ 文字滾動跑馬燈",
-                    url: "/scroll-text"
-                }, {
-                    name: "☁️ 🌐 暫離卡動畫",
-                    url: "/obs_afk"
-                }, {
-                    name: "☁️ 🌐 DVD",
-                    url: "/obs_dvd"
-                }, {
-                    name: `🌐 ${years} 倒數計時`,
-                    url: "/years"
-                }, {
-                    name: `🌐 跨年倒數計時（煙火）`,
-                    url: "/newyear-countdown"
-                }, {
-                    name: `🌐 聖誕節倒數計時`,
-                    url: "/xmas"
-                }, {
-                    name: `🌐 聖誕節倒數計時（多款樣式）`,
-                    url: "/xmas-countdown"
-                }, {
-                    name: `☁️ 🌐 每年或自訂倒數計時`,
-                    url: "/countdown"
-                }, {
-                    name: "其他工具",
-                    style: "warning"
-                }, {
-                    name: "留言卡片圖片產生器",
-                    url: "/superchat-card"
-                }, {
-                    name: `Riot 遊戲幣計算機`,
-                    url: "/riot-game-point-calculator"
-                }, {
-                    name: "簡單庫存計算工具",
-                    url: "/inventory"
-                }, {
-                    name: "其他網址",
-                    style: "warning"
-                }, {
-                    name: "創作者斗內平台",
-                    url: "https://nekolive.net/"
-                }, {
-                    name: "歌單 Songlist",
-                    url: "https://songlist.nekolive.net/"
-                }, {
-                    name: "OBS Track",
-                    url: "https://track.nekolive.net/"
-                }];
-
-                const categoryIds = {
-                    'OBS 用小工具': 'obs',
-                    '其他網址': 'other'
-                };
-
-                function createContent() {
-                    const wrapper = document.createElement('div');
-                    const list = document.createElement('div');
-
-                    let currentSection = null;
-
-                    for (let i = 0; i < sites.length; i++) {
-                        if (sites[i].url) {
-                            const link = document.createElement('a');
-                            link.href = sites[i].url;
-                            link.target = '_blank';
-                            link.className = 'tool-link';
-
-                            const name = document.createElement('span');
-                            name.textContent = sites[i].name;
-
-                            const url = document.createElement('span');
-                            url.className = 'tool-link-url';
-                            url.textContent = sites[i].url;
-
-                            link.appendChild(name);
-                            link.appendChild(url);
-
-                            if (currentSection) {
-                                currentSection.appendChild(link);
-                            } else {
-                                list.appendChild(link);
-                            }
-                        } else {
-                            const section = document.createElement('div');
-                            section.className = 'tool-section';
-
-                            if (categoryIds[sites[i].name]) {
-                                section.id = categoryIds[sites[i].name];
-                            }
-
-                            const header = document.createElement('h2');
-                            header.className = 'tool-section-label';
-                            header.textContent = sites[i].name;
-
-                            section.appendChild(header);
-                            list.appendChild(section);
-                            currentSection = section;
-                        }
-                    }
-
-                    wrapper.appendChild(list);
-                    return wrapper;
-                }
-
-                function createSitesList() {
-                    const container = document.createElement('div');
-                    container.appendChild(createContent());
-                    return container;
-                }
-
-                const contentElement = document.getElementById('content');
-                if (contentElement) {
-                    contentElement.appendChild(createSitesList());
-                } else {
-                    document.body.appendChild(createSitesList());
-                }
-            </script>
-
-            <footer class="site-footer">
-                <div class="site-footer-inner">
-                    Made with 🩵 <a href="https://haer0248.me/" target="_blank" rel="noopener noreferrer">猫又おにぎり (NekomataOnigiri)</a> • Powered by <a href="https://nekolive.net/" target="_blank" rel="noopener noreferrer">Nekolive.net</a>
-                </div>
-            </footer>
-        </div>
-
-        <!-- Google tag (gtag.js) -->
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-E5D30J36L6"></script>
-        <script>
-            window.dataLayer = window.dataLayer || [];
-            function gtag() { dataLayer.push(arguments); }
-            gtag('js', new Date());
-
-            gtag('config', 'G-E5D30J36L6');
-        </script>
-
-    </body>
+    <script src="/static/shared/analytics.min.js"></script>
+    <script src="/static/shared/nk-ui.min.js"></script>
+    <script src="/static/shared/nk-page.min.js"></script>
+    <script src="/static/home/app.min.js"></script>
+</body>
 
 </html>

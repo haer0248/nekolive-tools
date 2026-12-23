@@ -1,29 +1,31 @@
-# 小工具-聖誕節倒數計時可設定資料
-[`https://tools.nekolive.net/xmas`](https://tools.nekolive.net/xmas)  
+# 小工具-聖誕節倒數（純文字）
+[`https://tools.nekolive.net/xmas/`](https://tools.nekolive.net/xmas/)  
 
-## OBS 設定
-字體預設 `Noto Sans JP`，若畫面上字體出現問題，請右鍵進屬性 → 更新當前頁面快取  
-  
-自訂 CSS
+一行字倒數到 12/25，背景透明。在瀏覽器打開是設定頁，調好後複製「OBS 瀏覽器來源」的網址貼到 OBS，之後改設定不用換網址。  
+OBS 裡原本的網址照樣能用。要用瀏覽器直接看畫面，網址加 `obs=1`。
+
+聖誕節當天會顯示結束訊息，12/26 起自動倒數到明年。
+
+## 用網址帶設定
+|qs|資料|預設|
+|:----|:----|:----|
+|y|倒數到哪一年的 12/25|今年，12/26 起是明年|
+|end|結束訊息，`[y]` 會換成年份|`🎄 聖誕快樂！`|
+|color|文字顏色|`#ffffff`|
+|outline|外框顏色|`#202020`|
+|font|字體|`Noto Sans JP`|
+|size|字體大小，可以加 `px`、`%`、`rem`|`50`|
+
+網址裡的 `#` 要寫成 `%23`，或直接省略。
+
+`?end=Merry Christmas [y]!&y=2025&obs=1` → 2025 的聖誕節已經過了，會直接顯示 `Merry Christmas 2025!`，可以用來預覽結束訊息。
+
+## OBS 自訂 CSS
 ```css
 @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono&display=swap');
 html, body { 
     font-family: 'Roboto Mono', monospace; 
+    --timer-font-color: #ffffff;
+    --timer-outline-color: #202020;
 }
 ```
-
-## 指定年份
-qs: `y`  
-預設：`今年`（過了 12/25 會自動換成明年）
-
-## 結束訊息
-qs: `end`  
-預設：`🎄 聖誕快樂！`  
-備註：可以用 `[y]` 帶入指定年份。
-
-## 使用方式
-於網址後方加上上方提供的 `qs` (query string)  
-`?y=2027` → 倒數到 `2027` 年的聖誕節
-
-`?end=Merry Christmas [y]!&y=2025` → 倒數到 `2025` 年的聖誕節，結束訊息為 `Merry Christmas 2025!`。  
-> 由於 2025 的聖誕節已經過了，所以會直接顯示結束訊息，可以用這個方式來預覽結束訊息。

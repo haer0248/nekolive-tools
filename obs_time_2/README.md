@@ -1,6 +1,8 @@
 # 小工具-時間可設定資料
 [`https://tools.nekolive.net/obs_time_2`](https://tools.nekolive.net/obs_time_2)  
-若使用在普通瀏覽器將會顯示幫助，若使用 OBS 將會自動隱藏  
+用一般瀏覽器打開會看到預覽，在 OBS 裡只會顯示時鐘。  
+
+想用設定頁調整，請到 [`https://tools.nekolive.net/clock/`](https://tools.nekolive.net/clock/) 選「日期＋時間」。這個舊網址會繼續保留。
 
 ## OBS 設定
 建議高度 `80`  
@@ -17,17 +19,22 @@ html, body {
 
 ## 星期
 qs: `week`  
-|參數|資料|預設|
-|----|----|----|
-|en|Mon, Tue, Wed|✅|
-|tw|一、二、三||
-|jp|月、火、水||
+沒有加這個參數就不顯示星期。  
+|參數|資料|
+|----|----|
+|en|Mon, Tue, Wed|
+|tw|一、二、三|
+|jp|月、火、水|
 
 ## 背景透明度
 qs: `opacity`  
-請輸入小於 10 的整數  
+請輸入 0 到 10 的數字，預設 `4`  
 透明度計算，若輸入 5 = `5 / 10 = 0.5`  
-使用 `none` 來取消背景透明
+使用 `none` 來取消背景
+
+## 字體和大小
+qs: `font`、`size`  
+`font` 填字體名稱，`size` 填百分比，例如 `?size=150%25` 是 150%（`%` 在網址裡要寫成 `%25`）
 
 ## 使用方式
 於網址後方加上上方提供的 `qs` (query string)  

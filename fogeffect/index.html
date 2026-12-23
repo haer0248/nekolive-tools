@@ -1,72 +1,78 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant" class="is-obs" data-theme="dark">
 
-    <head>
-        <title>OBS 霧面效果 ◃ 網頁小工具 😺 tools.nekolive.net</title>
-        <meta name="robots" content="noindex, nofollow" />
-        <meta name="author" content="猫又おにぎり (https://haer0248.me/)" />
+<head>
+    <meta charset="utf-8">
+    <title>互動迷霧 ◃ 網頁小工具 😺 tools.nekolive.net</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="author" content="猫又おにぎり (https://haer0248.me/)">
+    <meta name="theme-color" content="#91beff">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://www.googletagmanager.com; connect-src 'self' https://tools-sync.nekolive.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <link rel="icon" href="https://haer0248.me/favicon.ico">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap">
+    <link rel="stylesheet" href="/static/shared/bootstrap-icons/bootstrap-icons.css">
+    <link rel="stylesheet" href="/static/shared/nk.min.css">
+    <link rel="stylesheet" href="/static/fogeffect/style.min.css">
+</head>
 
-        <meta charset="utf-8" />
-        <meta name="theme-color" content="#91beff" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+<body>
+    <div id="stage"></div>
 
-        <link rel="icon" href="https://haer0248.me/favicon.ico" />
-        <link rel="shortcut icon" href="https://haer0248.me/favicon.ico" />
+    <div class="nk"><button class="btn btn-icon" id="showPanel" type="button" title="顯示設定" aria-label="顯示設定" hidden><i class="bi bi-gear" aria-hidden="true"></i></button></div>
 
-        <link rel="stylesheet" href="/static/fogeffect/style.min.css">
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.0/pixi.min.js"></script>
-    </head>
-
-    <body>
-        <div id="stage"></div>
-
-        <button id="showPanel" title="顯示設定">⚙</button>
-
-        <div id="panel">
-            <div id="panelHeader">
-                <span class="title">霧氣設定</span>
-                <button class="hide-btn" id="hidePanel" title="隱藏設定">−</button>
-            </div>
-            <div id="panelBody">
-                <div class="row">
-                    <label>筆刷範圍 <span class="val"><span id="vSize">120</span> px</span></label>
-                    <input type="range" id="size" min="10" max="600" value="120">
-                </div>
-                <div class="row">
-                    <label>硬度 <span class="val"><span id="vHard">50</span>%</span></label>
-                    <input type="range" id="hard" min="0" max="100" value="50">
-                </div>
-                <div class="row">
-                    <label>霧氣濃度 <span class="val"><span id="vDensity">50</span>%</span></label>
-                    <input type="range" id="density" min="0" max="100" value="50">
-                </div>
-                <div class="row">
-                    <label>飄移方向 <span class="val"><span id="vDir">22</span>°</span></label>
-                    <input type="range" id="dir" min="0" max="360" value="22">
-                </div>
-                <div class="row">
-                    <label>飄移速度 <span class="val"><span id="vSpeed">25</span></span></label>
-                    <input type="range" id="speed" min="0" max="100" value="25">
-                </div>
-                <div class="row">
-                    <label>自動恢復速度</label>
-                    <div class="segmented" id="recover">
-                        <button type="button" data-value="0" class="active">無</button>
-                        <button type="button" data-value="1">慢</button>
-                        <button type="button" data-value="2">中</button>
-                        <button type="button" data-value="3">快</button>
-                    </div>
-                </div>
-                <div class="row">
-                    <div class="btns">
-                        <button id="reset">重設霧氣</button>
-                        <button id="clear" class="secondary">全部清除</button>
-                    </div>
-                </div>
-            </div>
+    <section class="nk" id="panel" aria-label="迷霧設定" hidden>
+        <div id="panelHeader">
+            <span class="title">迷霧設定</span>
+            <button class="btn btn-ghost btn-icon btn-sm hide-btn" id="hidePanel" type="button" title="隱藏設定，按住 Ctrl 可以再打開" aria-label="隱藏設定"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
         </div>
-    
-        <script src="/static/fogeffect/app.min.js"></script>
-    </body>
+        <div id="panelBody">
+            <div class="form-group">
+                <div class="range-head"><label for="size">筆刷範圍</label><output for="size" id="vSize" data-unit=" px"></output></div>
+                <input type="range" id="size" min="10" max="600">
+            </div>
+            <div class="form-group">
+                <div class="range-head"><label for="hard">硬度</label><output for="hard" id="vHard" data-unit="%"></output></div>
+                <input type="range" id="hard" min="0" max="100">
+            </div>
+            <div class="form-group">
+                <div class="range-head"><label for="density">濃度</label><output for="density" id="vDensity" data-unit="%"></output></div>
+                <input type="range" id="density" min="0" max="100">
+            </div>
+            <div class="form-group">
+                <div class="range-head"><label for="dir">飄移方向</label><output for="dir" id="vDir" data-unit="°"></output></div>
+                <input type="range" id="dir" min="0" max="360">
+            </div>
+            <div class="form-group">
+                <div class="range-head"><label for="speed">飄移速度</label><output for="speed" id="vSpeed" data-unit=""></output></div>
+                <input type="range" id="speed" min="0" max="100">
+            </div>
+            <div class="form-group">
+                <span class="form-label" id="recoverLabel">自動恢復</span>
+                <div class="page-tabs is-fill" id="recover" role="group" aria-labelledby="recoverLabel">
+                    <button class="page-tab" type="button" data-value="0">無</button>
+                    <button class="page-tab" type="button" data-value="1">慢</button>
+                    <button class="page-tab" type="button" data-value="2">中</button>
+                    <button class="page-tab" type="button" data-value="3">快</button>
+                </div>
+            </div>
+            <div class="btn-row btns">
+                <button class="btn btn-sm" id="reset" type="button">重新蓋滿霧</button>
+                <button class="btn btn-sm" id="clear" type="button">全部擦掉</button>
+            </div>
+            <p class="form-help" id="dockLink"><a href="/fogeffect/dock.html">控制面板</a>可以取得 OBS 網址、備份設定。</p>
+        </div>
+    </section>
+
+    <script src="/static/shared/sync-server-config.js"></script>
+    <script src="/static/shared/sync-store.min.js"></script>
+    <script src="/static/shared/nk-ui.min.js"></script>
+    <script src="/static/shared/nk-form.min.js"></script>
+    <script src="/static/shared/nk-page.min.js"></script>
+    <script src="/static/fogeffect/pixi.min.js"></script>
+    <script src="/static/fogeffect/fog-engine.min.js"></script>
+    <script src="/static/fogeffect/app.min.js"></script>
+</body>
 
 </html>

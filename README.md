@@ -15,12 +15,28 @@ https://tools.nekolive.net/
 有空的時候會開台，[看看圖奇邊緣人](https://www.twitch.tv/haer0248) 😭
 
 # 雲端儲存
-> 2026/08/07 更新
 
-1. 打開任一小工具頁面，調整設定後按「儲存並套用設定」。
-2. 複製頁面上「OBS 瀏覽器來源網址」，貼到 OBS 的瀏覽器來源，只需要貼這一次。
-3. 之後要改設定，直接回到這個網頁改，OBS 裡的畫面會自動更新（雲端同步已設定的情況下）。
-4. 如果要在另一台電腦、另一個瀏覽器分頁編輯同一份設定，把「配對碼」複製過去、貼上並按「套用」即可連動。
-5. 換電腦或重灌 OBS 前，建議先用「匯出設定」存一份 JSON 備份，之後用「匯入設定」還原。
+1. 打開小工具，調整設定後按「儲存並套用」。
+2. 複製頁面上「OBS 瀏覽器來源」的網址，貼到 OBS 的瀏覽器來源，只需要貼這一次。
+3. 之後要改設定，回到同一個頁面修改，OBS 裡的畫面會自動更新。
+4. 要在另一台電腦編輯同一份設定，把配對碼複製過去，按「使用其他配對碼」貼上。
+5. 同一個小工具可以新增好幾個輸出，每個輸出有自己的設定和網址。
+6. [雲端儲存與備份](https://tools.nekolive.net/settings/)可以一次匯出、匯入或清空所有小工具的設定。
 
-**請不要洩漏您的配對碼給所有人，若不慎洩漏請於任一設定頁面重新生成！**
+**配對碼等同密碼，網址裡也有，請不要公開。** 不小心外流時，按「產生新的」，再更新 OBS 裡的網址。
+
+以前把設定寫在網址裡的用法（例如 `/obs?text=...&obs=1`）照樣可以使用，不會連到雲端。
+
+# 開發
+
+沒有建置步驟，頁面載入的是旁邊的 `.min` 檔，改完原始檔要重新產生：
+
+```bash
+npx terser static/typing/app.js -c -m -o static/typing/app.min.js
+npx clean-css-cli static/styles.css -o static/styles.min.css
+```
+
+- 新的 OBS 小工具照 `obs/index.html` 和 `static/typing/app.js` 寫，設定頁、預覽、同步、備份由 `static/shared/nk-page.js` 處理。
+- `static/shared/` 的 `nk.css`、`nk-ui.js`、`theme.js` 和[離線版](https://offline-app-update.nekolive.net/)的檔案內容相同，改一邊要一起改另一邊。
+- 頁面有 CSP，行內的 `<script>` 和 `onclick=""` 不會執行。
+- 使用者輸入、匯入檔案和同步來的內容一律用 `textContent` 放進畫面，不用 `innerHTML`。

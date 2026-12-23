@@ -1,2058 +1,1333 @@
-// ── State ──
-const defaultBotNames = ['streamelements', 'nightbot', 'moobot', 'streamlabs', 'sery_bot'];
-const MONTH_TIER_KEYS = { '層級一': 't1', '層級二': 't2', '層級三': 't3' };
+(function () {
+    'use strict';
 
-function defaultMonthBonus() {
-    return {
-        enabled: false,
-        basis: 'tenure',
-        tiers: {
-            t1: { every: 6, step: 0.5, max: 20 },
-            t2: { every: 6, step: 0.5, max: 20 },
-            t3: { every: 6, step: 0.5, max: 20 }
+    const { el, icon, emptyState, toast, confirm, saveText, pickFile } = window.NekoUI;
+    const $ = (id) => document.getElementById(id);
+
+    const LS_SESSIONS = 'lottery_sessions';
+    const LS_ACTIVE = 'lottery_active_session';
+    const LS_PAGE = 'lottery_current_page';
+    const LS_DURATION = 'lottery_draw_duration';
+    const LS_ANIMATION = 'lottery_draw_animation';
+
+    const DEFAULT_BOTS = ['streamelements', 'nightbot', 'moobot', 'streamlabs', 'sery_bot'];
+    const DEFAULT_MULTS = { t1: 1, t2: 5, t3: 10, gift: 1, prime: 1, founder: 1 };
+    const MULT_LIMITS = { t1: [0, 0, 9999], t2: [0, 0, 9999], t3: [0, 0, 9999], gift: [1, 0, 99], prime: [1, 0, 99], founder: [1, 1, 99] };
+    const TIERS = ['t1', 't2', 't3'];
+    const TIER_KEYS = new Map([['層級一', 't1'], ['層級二', 't2'], ['層級三', 't3']]);
+    const TIER_BADGES = { t1: 'badge', t2: 'badge badge-accent', t3: 'badge badge-warning' };
+    const PAGE_SIZE = 50;
+    const MAX_FILE_BYTES = 50 * 1024 * 1024;
+    const MAX_QTY = 999;
+    const MAX_SESSIONS = 1000;
+    const MAX_RECORDS = 100000;
+    const PREVIEW_ROWS = 100;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    let state = null;
+    let currentPage = 'home';
+    let selectedPrizeId = null;
+    let pendingImport = null;
+    let draw = null;
+
+    const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+    const list = (value) => (Array.isArray(value) ? value : []);
+    const round2 = (value) => Math.round(value * 100) / 100;
+    const count = (value) => value.toLocaleString('zh-TW');
+    const today = () => new Date().toISOString().split('T')[0];
+
+    function text(value, max = 200) {
+        return typeof value === 'string' || typeof value === 'number' ? String(value).trim().slice(0, max) : '';
+    }
+
+    function limit(raw, fallback, min, max) {
+        const value = parseFloat(raw);
+        return Math.min(max, Math.max(min, Number.isFinite(value) ? value : fallback));
+    }
+
+    function whole(raw, fallback, min, max) {
+        return Math.trunc(limit(raw, fallback, min, max));
+    }
+
+    function normTier(raw) {
+        const value = text(raw).toLowerCase().replace(/\s/g, '');
+        if (value === 'tier2' || value === '2' || value === '層級二') return '層級二';
+        if (value === 'tier3' || value === '3' || value === '層級三') return '層級三';
+        return '層級一';
+    }
+
+    function normSubscriber(raw) {
+        if (!isObject(raw)) return null;
+        const username = text(raw.username);
+        if (!username) return null;
+        const subscriber = {
+            username,
+            date: text(raw.date, 60),
+            tier: normTier(raw.tier),
+            tenure: whole(raw.tenure, 0, 0, 9999),
+            streak: whole(raw.streak, 0, 0, 9999),
+            subType: text(raw.subType, 60),
+            founder: raw.founder === true ? 'Yes' : text(raw.founder, 20) || 'No',
+            excluded: raw.excluded === true
+        };
+        if (Number.isFinite(parseFloat(raw.customMult))) subscriber.customMult = limit(raw.customMult, 0, 0, 1e9);
+        return subscriber;
+    }
+
+    function normHistory(raw) {
+        if (!isObject(raw)) return null;
+        const username = text(raw.username);
+        if (!username) return null;
+        return {
+            username,
+            tier: normTier(raw.tier),
+            subType: text(raw.subType, 60),
+            founder: raw.founder === true ? 'Yes' : text(raw.founder, 20) || 'No',
+            tickets: limit(raw.tickets, 0, 0, 1e12),
+            pct: text(raw.pct, 12),
+            prizeId: text(raw.prizeId) || null,
+            prize: text(raw.prize) || null,
+            time: text(raw.time, 60),
+            session: text(raw.session)
+        };
+    }
+
+    function normPrize(raw, index) {
+        if (!isObject(raw)) return null;
+        const name = text(raw.name);
+        if (!name) return null;
+        return { id: text(raw.id) || `p_${Date.now()}_${index}`, name, desc: text(raw.desc, 500), qty: whole(raw.qty, 1, 1, MAX_QTY) };
+    }
+
+    function normMults(raw) {
+        const source = isObject(raw) ? raw : {};
+        return Object.fromEntries(Object.entries(DEFAULT_MULTS).map(([key, fallback]) => [key, limit(source[key], fallback, 0, 1e6)]));
+    }
+
+    function normMonthBonus(raw) {
+        const source = isObject(raw) ? raw : {};
+        const tiers = isObject(source.tiers) ? source.tiers : {};
+        return {
+            enabled: source.enabled === true,
+            basis: source.basis === 'streak' ? 'streak' : 'tenure',
+            tiers: Object.fromEntries(TIERS.map((key) => {
+                const tier = isObject(tiers[key]) ? tiers[key] : {};
+                return [key, { every: whole(tier.every, 6, 0, 120), step: round2(limit(tier.step, 0.5, 0, 99)), max: round2(limit(tier.max, 20, 1, 99)) }];
+            }))
+        };
+    }
+
+    function normSession(raw, defaultBots) {
+        const source = isObject(raw) ? raw : {};
+        const bots = Array.isArray(source.botNames) ? source.botNames.map((name) => text(name).toLowerCase()).filter(Boolean) : defaultBots;
+        return {
+            name: text(source.name, 100) || '未命名場次',
+            subscribers: list(source.subscribers).map(normSubscriber).filter(Boolean),
+            history: list(source.history).map(normHistory).filter(Boolean),
+            prizes: list(source.prizes).map(normPrize).filter(Boolean),
+            mults: normMults(source.mults),
+            recurringOnly: source.recurringOnly === true,
+            excludeWinners: source.excludeWinners === true,
+            monthBonus: normMonthBonus(source.monthBonus),
+            botNames: [...new Set(bots)],
+            updatedAt: limit(source.updatedAt, Date.now(), 0, 8.64e15)
+        };
+    }
+
+    function readSessions() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(LS_SESSIONS));
+            return isObject(parsed) ? Object.fromEntries(Object.entries(parsed).filter(([, session]) => isObject(session))) : {};
+        } catch (e) {
+            return {};
         }
-    };
-}
-
-function normalizeMonthBonus(m) {
-    const d = defaultMonthBonus();
-    if (!m || typeof m !== 'object') return d;
-    const tiers = {};
-    ['t1', 't2', 't3'].forEach(k => {
-        tiers[k] = Object.assign({}, d.tiers[k], (m.tiers && m.tiers[k]) || {});
-    });
-    return {
-        enabled: !!m.enabled,
-        basis: m.basis === 'streak' ? 'streak' : 'tenure',
-        tiers
-    };
-}
-
-let state = {
-    sessionId: null,
-    sessionName: '',
-    subscribers: [],
-    history: [],
-    prizes: [],
-    botNames: [],
-    mults: {
-        t1: 1,
-        t2: 5,
-        t3: 10,
-        gift: 1,
-        prime: 1,
-        founder: 1
-    },
-    recurringOnly: false,
-    excludeWinners: false,
-    monthBonus: defaultMonthBonus()
-};
-let conflicts = [],
-    conflictIdx = 0,
-    pendingNew = [];
-let drawInterval = null;
-let selectedPrizeId = null;
-let pendingImportData = null;
-
-const PAGE_TITLES = {
-    home: '使用教學',
-    sessions: '場次管理',
-    import: '抽獎名單',
-    settings: '加成設定',
-    prizes: '獎品列表',
-    draw: '開始抽獎',
-    history: '抽獎紀錄',
-    transfer: '匯入 / 匯出'
-};
-
-// ── 分頁狀態 ──
-let tablePage = 1;
-const TABLE_PAGE_SIZE = 50;
-let tableFilter = '';
-
-// ── Override 分頁狀態 ──
-let overridePage = 1;
-const OVERRIDE_PAGE_SIZE = 50;
-let overrideFilter = '';
-
-// ── localStorage ──
-const LS_SESSIONS = 'lottery_sessions';
-const LS_ACTIVE = 'lottery_active_session';
-
-function getAllSessions() {
-    try {
-        return JSON.parse(localStorage.getItem(LS_SESSIONS)) || {};
-    } catch {
-        return {};
     }
-}
 
-function saveSession() {
-    if (!state.sessionId) return;
-    const sessions = getAllSessions();
-    sessions[state.sessionId] = {
-        name: state.sessionName,
-        subscribers: state.subscribers,
-        history: state.history,
-        prizes: state.prizes,
-        mults: state.mults,
-        recurringOnly: state.recurringOnly,
-        excludeWinners: state.excludeWinners,
-        monthBonus: state.monthBonus,
-        botNames: state.botNames,
-        updatedAt: Date.now()
-    };
-    localStorage.setItem(LS_SESSIONS, JSON.stringify(sessions));
-    localStorage.setItem(LS_ACTIVE, state.sessionId);
-}
-
-function loadSession(id) {
-    const sessions = getAllSessions();
-    const s = sessions[id];
-    if (!s) return false;
-    state.sessionId = id;
-    state.sessionName = s.name || '未命名場次';
-    state.subscribers = s.subscribers || [];
-    state.botNames = s.botNames || [];
-    state.history = s.history || [];
-    state.prizes = s.prizes || [];
-    state.mults = Object.assign({
-        t1: 1,
-        t2: 5,
-        t3: 10,
-        gift: 1,
-        prime: 1,
-        founder: 1
-    }, s.mults || {});
-    state.recurringOnly = s.recurringOnly || false;
-    state.excludeWinners = s.excludeWinners || false;
-    state.monthBonus = normalizeMonthBonus(s.monthBonus);
-    return true;
-}
-
-function deleteSession(id) {
-    const sessions = getAllSessions();
-    delete sessions[id];
-    localStorage.setItem(LS_SESSIONS, JSON.stringify(sessions));
-    if (state.sessionId === id) {
-        const keys = Object.keys(sessions);
-        if (keys.length) loadSession(keys[0]);
-        else initDefaultSession();
+    function writeSessions(sessions) {
+        try {
+            localStorage.setItem(LS_SESSIONS, JSON.stringify(sessions));
+            return true;
+        } catch (e) {
+            toast('儲存失敗，瀏覽器的儲存空間可能滿了，請先匯出備份', 'error');
+            return false;
+        }
     }
-}
 
-function initDefaultSession() {
-    const id = 'session_' + Date.now();
-    state.sessionId = id;
-    state.sessionName = '預設場次';
-    state.subscribers = [];
-    state.history = [];
-    state.prizes = [];
-    state.botNames = [...defaultBotNames];
-    state.recurringOnly = false;
-    state.mults = {
-        t1: 1,
-        t2: 5,
-        t3: 10,
-        gift: 1,
-        prime: 1,
-        founder: 1
-    };
-    state.monthBonus = defaultMonthBonus();
-    saveSession();
-}
-
-// ── Init ──
-function init() {
-    const active = localStorage.getItem(LS_ACTIVE);
-    if (active && loadSession(active)) {
-        /* ok */
-    } else {
-        const sessions = getAllSessions();
-        const keys = Object.keys(sessions);
-        if (keys.length) loadSession(keys[0]);
-        else initDefaultSession();
-    }
-    applyState();
-    const lastPage = localStorage.getItem('lottery_current_page');
-    if (lastPage && document.getElementById('page-' + lastPage)) showPage(lastPage);
-}
-
-function applyState() {
-    ['t1', 't2', 't3', 'gift', 'prime', 'founder'].forEach(k => {
-        const el = document.getElementById('mult-' + k);
-        if (el) el.value = state.mults[k];
-    });
-    applyRecurringOnlyUI();
-    applyExcludeWinnersUI();
-    applyMonthBonusUI();
-    tablePage = 1;
-    tableFilter = '';
-    renderBotList();
-    renderTable();
-    refreshDraw();
-    renderHistory();
-    renderSessions();
-    updateSidebarSession();
-    refreshExportSelect();
-}
-
-function updateSidebarSession() {
-    document.getElementById('sidebar-session-name').textContent = state.sessionName || '—';
-    document.getElementById('draw-session-label').textContent = state.sessionName || '—';
-    document.getElementById('history-session-label').textContent = state.sessionName || '—';
-    document.getElementById('mob-session-name').textContent = state.sessionName || '—';
-}
-
-// ── Mobile sidebar ──
-function toggleSidebar() {
-    const sidebar = document.getElementById('sidebar');
-    const overlay = document.getElementById('sidebar-overlay');
-    const ham = document.getElementById('hamburger');
-    const isOpen = sidebar.classList.contains('open');
-    if (isOpen) {
-        sidebar.classList.remove('open');
-        overlay.classList.remove('open');
-        ham.classList.remove('open');
-    } else {
-        sidebar.classList.add('open');
-        overlay.classList.add('open');
-        ham.classList.add('open');
-    }
-}
-
-function closeSidebar() {
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sidebar-overlay').classList.remove('open');
-    document.getElementById('hamburger').classList.remove('open');
-}
-
-// ── Navigation ──
-function showPage(p) {
-    document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.page === p));
-    document.getElementById('page-' + p).classList.add('active');
-    localStorage.setItem('lottery_current_page', p);
-    document.getElementById('mob-page-title').textContent = PAGE_TITLES[p] || p;
-    closeSidebar();
-    if (p === 'draw') refreshDraw();
-    if (p === 'settings') {
-        overridePage = 1;
-        overrideFilter = '';
-        const oi = document.getElementById('override-search-input');
-        if (oi) oi.value = '';
-        renderOverrides();
-    }
-    if (p === 'history') renderHistory();
-    if (p === 'sessions') renderSessions();
-    if (p === 'prizes') renderPrizes();
-    if (p === 'transfer') {
-        refreshExportSelect();
-        cancelImport();
-    }
-}
-
-function saveMults() {
-    state.mults.t1 = parseInt(document.getElementById('mult-t1').value) || 0;
-    state.mults.t2 = parseInt(document.getElementById('mult-t2').value) || 0;
-    state.mults.t3 = parseInt(document.getElementById('mult-t3').value) || 0;
-    state.mults.gift = parseFloat(document.getElementById('mult-gift').value) || 1;
-    state.mults.prime = parseFloat(document.getElementById('mult-prime').value) || 1;
-    state.mults.founder = parseFloat(document.getElementById('mult-founder').value) || 1;
-    updateMonthBonusPreview();
-    saveSession();
-    renderTableStats();
-    refreshDraw();
-    if (document.getElementById('page-settings').classList.contains('active')) {
-        renderOverrides();
-    }
-}
-
-// ── Import Tabs ──
-function switchImportTab(tab, btn) {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('import-tab-' + tab).classList.add('active');
-}
-
-// ── Helpers ──
-function tierBadge(t) {
-    const map = {
-        'Tier1': 'b-t1',
-        'Tier2': 'b-t2',
-        'Tier3': 'b-t3',
-        '層級一': 'b-t1',
-        '層級二': 'b-t2',
-        '層級三': 'b-t3'
-    };
-    const label = {
-        'Tier1': '層級一',
-        'Tier2': '層級二',
-        'Tier3': '層級三',
-        '層級一': '層級一',
-        '層級二': '層級二',
-        '層級三': '層級三'
-    };
-    return `<span class="badge ${map[t] || 'b-t1'}">${label[t] || t}</span>`;
-}
-
-function typeBadge(t) {
-    if (!t) return '';
-    const tl = t.toLowerCase();
-    if (tl === 'gift') return `<span class="badge b-gift">贈禮訂閱</span>`;
-    if (tl === 'prime') return `<span class="badge b-prime">Prime 訂閱</span>`;
-    if (tl === 'recurring' || tl === 'paid') return `<span class="badge b-recurring">自主訂閱</span>`;
-    return `<span class="badge b-prime">${t}</span>`;
-}
-
-function normTier(t) {
-    const tl = (t || '').toLowerCase().replace(/\s/g, '');
-    if (tl === 'tier1' || tl === '1' || tl === '層級一') return '層級一';
-    if (tl === 'tier2' || tl === '2' || tl === '層級二') return '層級二';
-    if (tl === 'tier3' || tl === '3' || tl === '層級三') return '層級三';
-    return '層級一';
-}
-
-function getTierBase(tier) {
-    if (tier === '層級一') return state.mults.t1;
-    if (tier === '層級二') return state.mults.t2;
-    if (tier === '層級三') return state.mults.t3;
-    return state.mults.t1;
-}
-
-function getSubMult(st) {
-    const tl = (st || '').toLowerCase();
-    if (state.recurringOnly && tl === 'gift') return 0;
-    if (tl === 'gift') return state.mults.gift;
-    if (tl === 'prime') return state.mults.prime;
-    return 1;
-}
-
-function toggleRecurringOnly() {
-    state.recurringOnly = !state.recurringOnly;
-    applyRecurringOnlyUI();
-    saveSession();
-    renderTableStats();
-    refreshDraw();
-    if (document.getElementById('page-settings').classList.contains('active')) {
-        renderOverrides();
-    }
-}
-
-function applyRecurringOnlyUI() {
-    const on = state.recurringOnly;
-    const toggle = document.getElementById('recurring-only-toggle');
-    const knob = document.getElementById('recurring-only-knob');
-    const label = document.getElementById('recurring-only-label');
-    if (!toggle) return;
-    toggle.style.background = on ? 'var(--accent)' : 'var(--bg4)';
-    toggle.style.borderColor = on ? 'var(--accent)' : 'var(--border2)';
-    knob.style.left = on ? '18px' : '2px';
-    knob.style.background = on ? '#06080f' : 'var(--text3)';
-    label.textContent = on ? '開啟' : '關閉';
-    label.style.color = on ? 'var(--accent)' : 'var(--text3)';
-    const giftInput = document.getElementById('mult-gift');
-    if (giftInput) {
-        giftInput.disabled = on;
-        giftInput.style.opacity = on ? '0.3' : '1';
-    }
-}
-
-function isFounder(s) {
-    const v = (s.founder || '').toString().toLowerCase().trim();
-    return v === 'true' || v === 'yes' || v === '1';
-}
-
-function getTickets(s) {
-    if (s.excluded) return 0;
-    if (state.botNames.includes(s.username.toLowerCase())) return 0;
-    const base = s.customMult !== undefined ? s.customMult : getTierBase(s.tier);
-    const t = base * getMonthMult(s) * getSubMult(s.subType) * (isFounder(s) ? state.mults.founder : 1);
-    return Math.max(0, Math.round(t * 100) / 100);
-}
-
-function getMonthCount(s) {
-    const v = state.monthBonus.basis === 'streak' ? s.streak : s.tenure;
-    return Math.max(0, parseInt(v) || 0);
-}
-
-function calcMonthMult(cfg, months) {
-    const every = parseInt(cfg.every) || 0;
-    const step = parseFloat(cfg.step) || 0;
-    const max = Math.max(1, parseFloat(cfg.max) || 1);
-    if (every <= 0 || step <= 0) return 1;
-    const mult = 1 + Math.floor(months / every) * step;
-    return Math.round(Math.min(max, mult) * 100) / 100;
-}
-
-function getMonthMult(s) {
-    const mb = state.monthBonus;
-    if (!mb || !mb.enabled) return 1;
-    const cfg = mb.tiers[MONTH_TIER_KEYS[s.tier] || 't1'];
-    if (!cfg) return 1;
-    return calcMonthMult(cfg, getMonthCount(s));
-}
-
-function formatMult(v) {
-    return '×' + (Math.round(v * 100) / 100);
-}
-
-function toggleMonthBonus() {
-    state.monthBonus.enabled = !state.monthBonus.enabled;
-    applyMonthBonusUI();
-    afterMonthBonusChange();
-}
-
-function setMonthBasis(v) {
-    state.monthBonus.basis = v === 'streak' ? 'streak' : 'tenure';
-    afterMonthBonusChange();
-}
-
-function setMonthTier(key, field, v) {
-    const cfg = state.monthBonus.tiers[key];
-    if (!cfg) return;
-    if (field === 'every') cfg.every = Math.max(1, Math.min(120, parseInt(v) || 1));
-    if (field === 'step') cfg.step = Math.max(0, Math.min(99, Math.round((parseFloat(v) || 0) * 100) / 100));
-    if (field === 'max') cfg.max = Math.max(1, Math.min(99, Math.round((parseFloat(v) || 1) * 100) / 100));
-    const el = document.getElementById(`month-${key}-${field}`);
-    if (el) el.value = cfg[field];
-    afterMonthBonusChange();
-}
-
-function afterMonthBonusChange() {
-    updateMonthBonusPreview();
-    saveSession();
-    renderTableStats();
-    refreshDraw();
-    if (document.getElementById('page-settings').classList.contains('active')) {
-        renderOverrides();
-    }
-}
-
-function applyMonthBonusUI() {
-    const mb = state.monthBonus;
-    const toggle = document.getElementById('month-bonus-toggle');
-    if (!mb || !toggle) return;
-    const on = mb.enabled;
-    const knob = document.getElementById('month-bonus-knob');
-    const label = document.getElementById('month-bonus-label');
-    toggle.style.background = on ? 'var(--accent)' : 'var(--bg4)';
-    toggle.style.borderColor = on ? 'var(--accent)' : 'var(--border2)';
-    knob.style.left = on ? '18px' : '2px';
-    knob.style.background = on ? '#06080f' : 'var(--text3)';
-    label.textContent = on ? '開啟' : '關閉';
-    label.style.color = on ? 'var(--accent)' : 'var(--text3)';
-    document.getElementById('month-basis').value = mb.basis;
-    ['t1', 't2', 't3'].forEach(k => {
-        ['every', 'step', 'max'].forEach(f => {
-            const el = document.getElementById(`month-${k}-${f}`);
-            if (el) el.value = mb.tiers[k][f];
-        });
-    });
-    const body = document.getElementById('month-bonus-body');
-    if (body) {
-        body.style.opacity = on ? '1' : '0.4';
-        body.style.pointerEvents = on ? '' : 'none';
-    }
-    updateMonthBonusPreview();
-}
-
-function updateMonthBonusPreview() {
-    if (!state.monthBonus) return;
-    ['t1', 't2', 't3'].forEach(k => {
-        const el = document.getElementById(`month-${k}-preview`);
-        if (!el) return;
-        const cfg = state.monthBonus.tiers[k];
-        const every = parseInt(cfg.every) || 0;
-        const step = parseFloat(cfg.step) || 0;
-        const max = Math.max(1, parseFloat(cfg.max) || 1);
-        if (every <= 0 || step <= 0 || max <= 1) {
-            el.textContent = '不加成';
+    function remember(key, value) {
+        try {
+            localStorage.setItem(key, value);
+        } catch (e) {
             return;
         }
-        const samples = [12, 24, 36].map(m => `${m} 個月 ${formatMult(calcMonthMult(cfg, m))}`);
-        const capMonths = Math.ceil(Math.round((max - 1) / step * 1e6) / 1e6) * every;
-        const maxTickets = Math.round(state.mults[k] * max * 100) / 100;
-        el.textContent = `${samples.join(' · ')} · ${capMonths} 個月達上限，最多 ${maxTickets} 票`;
-    });
-}
-
-function prizeUsedCount(prizeId) {
-    if (!prizeId) return 0;
-    return state.history.filter(h => h.prizeId === prizeId).length;
-}
-
-function prizeRemaining(prize) {
-    return Math.max(0, prize.qty - prizeUsedCount(prize.id));
-}
-
-function addBotName() {
-    const val = document.getElementById('bot-name-input').value.trim().toLowerCase();
-    if (!val) return;
-    if (state.botNames.includes(val)) { toast('已在清單中：' + val); return; }
-    state.botNames.push(val);
-    document.getElementById('bot-name-input').value = '';
-    saveSession(); renderBotList(); renderTable(); refreshDraw(); renderOverrides();
-    toast('已加入機器人清單：' + val);
-}
-
-function removeBotName(name) {
-    state.botNames = state.botNames.filter(n => n !== name);
-    saveSession(); renderBotList(); renderTable(); refreshDraw(); renderOverrides();
-}
-
-function renderBotList() {
-    const el = document.getElementById('bot-name-list');
-    const countEl = document.getElementById('bot-list-count');
-    if (!el) return;
-    countEl.textContent = state.botNames.length + ' 個';
-    if (!state.botNames.length) {
-        el.innerHTML = '<span style="font-size:12px;color:var(--text3)">尚未加入任何機器人帳號</span>';
-        return;
-    }
-    el.innerHTML = state.botNames.map(name => `
-        <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;background:var(--bg4);border:1px solid var(--border2);border-radius:6px;font-size:12px;color:var(--text2)">
-            ${name}
-            <button onclick="removeBotName('${name}')" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:0;line-height:1;font-size:14px" title="移除">×</button>
-        </span>
-    `).join('');
-}
-
-// ── CSV Parse ──
-function parseCSVLine(line) {
-    const cols = [];
-    let cur = '',
-        inQ = false;
-    for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (ch === '"') {
-            if (inQ && line[i + 1] === '"') {
-                cur += '"';
-                i++;
-            } else {
-                inQ = !inQ;
-            }
-        } else if (ch === ',' && !inQ) {
-            cols.push(cur.trim());
-            cur = '';
-        } else {
-            cur += ch;
-        }
-    }
-    cols.push(cur.trim());
-    return cols;
-}
-
-function parseCSV(raw) {
-    const lines = raw.split('\n').filter(l => l.trim());
-    if (lines.length < 2) return {
-        entries: [],
-        error: '至少需要標題行和一行資料'
-    };
-    const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
-    const find = (...keys) => {
-        for (const k of keys) {
-            const i = headers.findIndex(h => h.includes(k));
-            if (i >= 0) return i;
-        }
-        return -1;
-    };
-    const idx = {
-        username: find('username'),
-        date: find('subscribe date', 'date'),
-        tier: find('current tier', 'tier'),
-        tenure: find('tenure'),
-        streak: find('streak'),
-        subtype: find('sub type', 'subtype', 'type'),
-        founder: find('founder')
-    };
-    const entries = [];
-    for (let i = 1; i < lines.length; i++) {
-        const c = parseCSVLine(lines[i]);
-        const e = {
-            username: (c[idx.username] || '').trim(),
-            date: (c[idx.date] || '').trim(),
-            tier: normTier((c[idx.tier] || '').trim()),
-            tenure: parseInt(c[idx.tenure] || 0) || 0,
-            streak: parseInt(c[idx.streak] || 0) || 0,
-            subType: (c[idx.subtype] || 'Paid').trim(),
-            founder: (c[idx.founder] || 'No').trim(),
-            excluded: false
-        };
-        if (e.username) entries.push(e);
-    }
-    return {
-        entries,
-        error: null
-    };
-}
-
-function loadCSVFile(input) {
-    const file = input.files[0];
-    if (!file) return;
-    document.getElementById('file-name-label').textContent = file.name;
-    const reader = new FileReader();
-    reader.onload = e => {
-        document.getElementById('csv-input').value = e.target.result;
-        toast('已載入：' + file.name);
-    };
-    reader.readAsText(file, 'UTF-8');
-    input.value = '';
-}
-
-function parseData() {
-    const raw = document.getElementById('csv-input').value.trim();
-    if (!raw) {
-        setMsg('請貼上資料');
-        return;
-    }
-    const {
-        entries,
-        error
-    } = parseCSV(raw);
-    if (error) {
-        setMsg(error);
-        return;
-    }
-    state.subscribers = [];
-    processConflicts(entries);
-}
-
-function appendData() {
-    const raw = document.getElementById('csv-input').value.trim();
-    if (!raw) {
-        setMsg('請貼上資料');
-        return;
-    }
-    const {
-        entries,
-        error
-    } = parseCSV(raw);
-    if (error) {
-        setMsg(error);
-        return;
-    }
-    processConflicts(entries);
-}
-
-function processConflicts(entries) {
-    const seenInBatch = new Map();
-    const internalDups = [];
-    entries.forEach(e => {
-        const key = e.username.toLowerCase();
-        if (seenInBatch.has(key)) internalDups.push({
-            incoming: e,
-            existing: seenInBatch.get(key)
-        });
-        else seenInBatch.set(key, e);
-    });
-    const uniqueEntries = [...seenInBatch.values()];
-    const externalDups = uniqueEntries.filter(e => state.subscribers.some(s => s.username.toLowerCase() === e.username.toLowerCase()));
-    const allDups = [
-        ...internalDups,
-        ...externalDups.map(e => ({
-            incoming: e,
-            existing: state.subscribers.find(s => s.username.toLowerCase() === e.username.toLowerCase())
-        }))
-    ];
-    if (allDups.length) {
-        pendingNew = uniqueEntries;
-        conflicts = allDups;
-        conflictIdx = 0;
-        showConflictModal();
-    } else {
-        mergeEntries(uniqueEntries);
-        finishImport(uniqueEntries.length);
-    }
-}
-
-function mergeEntries(entries) {
-    entries.forEach(e => {
-        if (!state.subscribers.find(s => s.username.toLowerCase() === e.username.toLowerCase()))
-            state.subscribers.push(e);
-    });
-}
-
-function finishImport(count) {
-    saveSession();
-    setMsg(`匯入完成，共 ${(state.subscribers.length).toLocaleString()} 筆`);
-    tablePage = 1;
-    tableFilter = '';
-    renderTable();
-    refreshDraw();
-    toast(`成功匯入 ${count} 筆訂閱者`);
-}
-
-function clearData() {
-    if (!state.subscribers.length) return;
-    if (!confirm('確定清除所有訂閱者資料？')) return;
-    state.subscribers = [];
-    tablePage = 1;
-    tableFilter = '';
-    saveSession();
-    renderTable();
-    refreshDraw();
-    setMsg('');
-    toast('資料已清除');
-}
-
-function setMsg(m) {
-    document.getElementById('import-msg').textContent = m;
-}
-
-// ── Manual Entry ──
-function addManualSingle() {
-    const username = document.getElementById('manual-username').value.trim();
-    if (!username) {
-        toast('請輸入帳號名稱');
-        return;
     }
 
-    const tierRaw = document.getElementById('manual-tier').value;
-    const subType = document.getElementById('manual-subtype').value;
-    const founder = false;
-    const monthsRaw = parseInt(document.getElementById('manual-months').value);
-    const tenure = isNaN(monthsRaw) ? 1 : Math.max(0, monthsRaw);
-
-    const entry = {
-        username,
-        date: new Date().toISOString().split('T')[0],
-        tier: normTier(tierRaw),
-        tenure,
-        streak: tenure,
-        subType,
-        founder,
-        excluded: false
-    };
-
-    const existing = state.subscribers.find(s => s.username.toLowerCase() === username.toLowerCase());
-    if (existing) {
-        toast(`帳號「${username}」已存在於名單中`);
-        return;
-    }
-
-    state.subscribers.push(entry);
-    saveSession();
-    renderTable();
-    refreshDraw();
-
-    document.getElementById('manual-username').value = '';
-    document.getElementById('manual-username').focus();
-    toast(`已新增：${username}`);
-}
-
-function addBulkManual(append = false) {
-    const raw = document.getElementById('bulk-manual-input').value.trim();
-    if (!raw) {
-        document.getElementById('manual-msg').textContent = '請輸入帳號資料';
-        return;
-    }
-    const defaultType = document.getElementById('bulk-default-type').value;
-    const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-    const entries = [];
-
-    for (const line of lines) {
-        const parts = line.split(',').map(p => p.trim());
-        const username = parts[0];
-        if (!username) continue;
-
-        const tierRaw = parts[1] || 'Tier1';
-        const months = parseInt(parts[2]);
-        const tenure = isNaN(months) ? 1 : Math.max(0, months);
-        entries.push({
-            username,
-            date: new Date().toISOString().split('T')[0],
-            tier: normTier(tierRaw),
-            tenure,
-            streak: tenure,
-            subType: defaultType,
-            founder: 'No',
-            excluded: false
-        });
-    }
-
-    if (!entries.length) {
-        document.getElementById('manual-msg').textContent = '沒有有效資料';
-        return;
-    }
-
-    if (!append) state.subscribers = [];
-    processConflicts(entries);
-    document.getElementById('manual-msg').textContent = '';
-}
-
-// ── Conflict modal ──
-function showConflictModal() {
-    const c = conflicts[conflictIdx];
-    document.getElementById('cm-title').textContent = `重複使用者 (${conflictIdx + 1}/${conflicts.length})`;
-    const isInternal = !state.subscribers.some(s => s.username.toLowerCase() === c.existing.username.toLowerCase());
-    document.getElementById('cm-desc').textContent = isInternal ?
-        `"${c.existing.username}" 在這份 CSV 裡出現多次（不同層級），請選擇保留哪一筆：` :
-        `"${c.existing.username}" 已存在於名單中，請選擇保留哪一筆：`;
-    document.getElementById('cm-choices').innerHTML = [{
-        label: '現有資料',
-        d: c.existing,
-        cls: 'existing'
-    },
-    {
-        label: '新匯入資料',
-        d: c.incoming,
-        cls: 'incoming'
-    }
-    ].map((opt, i) => `
-                <div class="conflict-card ${i === 0 ? 'selected' : ''}" data-choice="${opt.cls}" onclick="selConflict(this)">
-                    <div class="cc-name">${opt.d.username} <span style="font-size:11px;color:var(--text3)">${opt.label}</span></div>
-                    <div class="cc-detail">${tierBadge(opt.d.tier)}${typeBadge(opt.d.subType)}${isFounder(opt.d) ? '<span class="badge b-founder">創建者</span>' : ''}</div>
-                    <div class="cc-chips">
-                        <span class="chip">訂閱日 ${opt.d.date}</span>
-                        <span class="chip">資歷 ${opt.d.tenure}</span>
-                        <span class="chip">連續 ${opt.d.streak}</span>
-                    </div>
-                </div>
-            `).join('');
-    document.getElementById('conflict-modal').classList.add('open');
-}
-
-function selConflict(el) {
-    el.closest('#cm-choices').querySelectorAll('.conflict-card').forEach(c => c.classList.remove('selected'));
-    el.classList.add('selected');
-}
-
-function resolveConflict() {
-    const sel = document.querySelector('#cm-choices .conflict-card.selected');
-    if (!sel) return;
-    const c = conflicts[conflictIdx];
-    if (sel.dataset.choice === 'incoming') {
-        const i = state.subscribers.findIndex(s => s.username.toLowerCase() === c.existing.username.toLowerCase());
-        if (i >= 0) state.subscribers[i] = c.incoming;
-        else state.subscribers.push(c.incoming);
-    }
-    nextConflict();
-}
-
-function resolveKeepBoth() {
-    conflicts[conflictIdx].incoming.username += '_new';
-    state.subscribers.push(conflicts[conflictIdx].incoming);
-    nextConflict();
-}
-
-function nextConflict() {
-    conflictIdx++;
-    if (conflictIdx >= conflicts.length) {
-        document.getElementById('conflict-modal').classList.remove('open');
-        mergeEntries(pendingNew);
-        finishImport(pendingNew.length);
-        conflicts = [];
-        pendingNew = [];
-    } else showConflictModal();
-}
-
-// ── Render table stats (輕量，不重建 tbody) ──
-function renderTableStats() {
-    const s = state.subscribers;
-    if (!s.length) return;
-    const pool = s.filter(x => !x.excluded);
-    const totalTickets = pool.reduce((a, x) => a + getTickets(x), 0);
-    const statsEl = document.getElementById('stats-grid');
-    if (statsEl) {
-        statsEl.innerHTML = [
-            [s.length, '訂閱人數'],
-            [s.filter(x => x.tier === '層級一').length, '層級一'],
-            [s.filter(x => x.tier === '層級二').length, '層級二'],
-            [s.filter(x => x.tier === '層級三').length, '層級三'],
-            [s.filter(x => isFounder(x)).length, '創建者'],
-            [totalTickets, '總票數'],
-        ].map(([n, l]) => `<div class="stat-card"><div class="stat-n">${(n).toLocaleString()}</div><div class="stat-l">${l}</div></div>`).join('');
-    }
-}
-
-// ── Render table（分頁版）──
-function renderTable() {
-    const sec = document.getElementById('table-section');
-    const has = state.subscribers.length > 0;
-    sec.style.display = has ? 'block' : 'none';
-    if (!has) return;
-
-    renderTableStats();
-
-    const keyword = tableFilter.toLowerCase();
-    const filtered = keyword
-        ? state.subscribers.filter((x, i) => {
-            x._origIdx = i;
-            return x.username.toLowerCase().includes(keyword);
-        })
-        : state.subscribers.map((x, i) => { x._origIdx = i; return x; });
-
-    const total = filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / TABLE_PAGE_SIZE));
-    if (tablePage > totalPages) tablePage = totalPages;
-
-    const start = (tablePage - 1) * TABLE_PAGE_SIZE;
-    const pageItems = filtered.slice(start, start + TABLE_PAGE_SIZE);
-
-    document.getElementById('sub-body').innerHTML = pageItems.map(x => {
-        const i = x._origIdx;
-        return `<tr class="${x.excluded ? 'excluded' : ''}" id="row-${i}">
-            <td style="color:var(--text);font-weight:600;">${x.username}</td>
-            <td style="color:var(--text3)">${x.date}</td>
-            <td>${tierBadge(x.tier)}</td>
-            <td>${x.tenure}</td><td>${x.streak}</td>
-            <td>${typeBadge(x.subType)}</td>
-            <td>${isFounder(x) ? '<span class="badge b-founder">是</span>' : '-'}</td>
-            <td><input type="number" value="${x.customMult !== undefined ? x.customMult : getTierBase(x.tier)}" min="0" max="9999" style="width:60px;text-align:center;padding:4px 6px" onchange="setCustomMult(${i},this.value)"></td>
-            <td><button class="btn btn-sm ${x.excluded ? 'btn-accent' : 'btn-danger'}" onclick="toggleExclude(${i})">${x.excluded ? '恢復' : '排除'}</button></td>
-        </tr>`;
-    }).join('');
-
-    renderTablePagination(total, totalPages);
-}
-
-let tableSearchTimer = null;
-function onTableSearch(val) {
-    clearTimeout(tableSearchTimer);
-    tableSearchTimer = setTimeout(() => {
-        tableFilter = val.trim();
-        tablePage = 1;
-        renderTable();
-    }, 200);
-}
-
-function renderTablePagination(total, totalPages) {
-    const pager = document.getElementById('table-pager');
-    if (totalPages <= 1) {
-        pager.innerHTML = `<span style="font-size:12px;color:var(--text3)">共 ${(total).toLocaleString()} 筆</span>`;
-        return;
-    }
-    const start = (tablePage - 1) * TABLE_PAGE_SIZE + 1;
-    const end = Math.min(tablePage * TABLE_PAGE_SIZE, total);
-    const prevDisabled = tablePage <= 1;
-    const nextDisabled = tablePage >= totalPages;
-
-    let pageButtons = '';
-    const range = 2;
-    for (let p = 1; p <= totalPages; p++) {
-        if (p === 1 || p === totalPages || (p >= tablePage - range && p <= tablePage + range)) {
-            pageButtons += `<button class="btn btn-sm${p === tablePage ? ' btn-accent' : ''}" onclick="gotoTablePage(${p})">${p}</button>`;
-        } else if (p === tablePage - range - 1 || p === tablePage + range + 1) {
-            pageButtons += `<span style="color:var(--text3);font-size:12px;padding:0 2px">…</span>`;
-        }
-    }
-
-    pager.innerHTML = `
-        <span style="font-size:12px;color:var(--text3)">${start}–${end} / ${(total).toLocaleString()} 筆</span>
-        <button class="btn btn-sm" onclick="gotoTablePage(${tablePage - 1})" ${prevDisabled ? 'disabled' : ''}>‹</button>
-        ${pageButtons}
-        <button class="btn btn-sm" onclick="gotoTablePage(${tablePage + 1})" ${nextDisabled ? 'disabled' : ''}>›</button>
-    `;
-}
-
-function gotoTablePage(p) {
-    const keyword = tableFilter.toLowerCase();
-    const filtered = keyword
-        ? state.subscribers.filter(x => x.username.toLowerCase().includes(keyword))
-        : state.subscribers;
-    const totalPages = Math.max(1, Math.ceil(filtered.length / TABLE_PAGE_SIZE));
-    tablePage = Math.max(1, Math.min(p, totalPages));
-    const filtered2 = keyword
-        ? state.subscribers.filter((x, i) => { x._origIdx = i; return x.username.toLowerCase().includes(keyword); })
-        : state.subscribers.map((x, i) => { x._origIdx = i; return x; });
-    const start = (tablePage - 1) * TABLE_PAGE_SIZE;
-    const pageItems = filtered2.slice(start, start + TABLE_PAGE_SIZE);
-    document.getElementById('sub-body').innerHTML = pageItems.map(x => {
-        const i = x._origIdx;
-        return `<tr class="${x.excluded ? 'excluded' : ''}" id="row-${i}">
-            <td style="color:var(--text);font-weight:600;">${x.username}</td>
-            <td style="color:var(--text3)">${x.date}</td>
-            <td>${tierBadge(x.tier)}</td>
-            <td>${x.tenure}</td><td>${x.streak}</td>
-            <td>${typeBadge(x.subType)}</td>
-            <td>${isFounder(x) ? '<span class="badge b-founder">是</span>' : '-'}</td>
-            <td><input type="number" value="${x.customMult !== undefined ? x.customMult : getTierBase(x.tier)}" min="0" max="9999" style="width:60px;text-align:center;padding:4px 6px" onchange="setCustomMult(${i},this.value)"></td>
-            <td><button class="btn btn-sm ${x.excluded ? 'btn-accent' : 'btn-danger'}" onclick="toggleExclude(${i})">${x.excluded ? '恢復' : '排除'}</button></td>
-        </tr>`;
-    }).join('');
-    renderTablePagination(filtered2.length, totalPages);
-    document.getElementById('table-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function setCustomMult(i, v) {
-    if (String(v).trim() === '') {
-        delete state.subscribers[i].customMult;
-    } else {
-        state.subscribers[i].customMult = Math.max(0, parseInt(v) || 0);
-    }
-    saveSession();
-    renderTable();
-    if (document.getElementById('page-settings').classList.contains('active')) {
-        renderOverrides();
-    }
-    refreshDraw();
-}
-
-function toggleExclude(i) {
-    state.subscribers[i].excluded = !state.subscribers[i].excluded;
-    saveSession();
-    renderTable();
-    if (document.getElementById('page-settings').classList.contains('active')) {
-        renderOverrides();
-    }
-    refreshDraw();
-}
-
-// ── Overrides（分頁版，全量顯示）──
-function renderOverrides() {
-    const empty = document.getElementById('overrides-empty');
-    const tableWrap = document.getElementById('overrides-table-wrap');
-    const hasData = state.subscribers.length > 0;
-
-    empty.style.display = hasData ? 'none' : 'block';
-    tableWrap.style.display = hasData ? 'block' : 'none';
-    if (!hasData) return;
-
-    const keyword = overrideFilter.toLowerCase();
-    const filtered = keyword
-        ? state.subscribers.map((s, i) => ({ s, i })).filter(({ s }) => s.username.toLowerCase().includes(keyword))
-        : state.subscribers.map((s, i) => ({ s, i }));
-
-    const total = filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / OVERRIDE_PAGE_SIZE));
-    if (overridePage > totalPages) overridePage = totalPages;
-    const start = (overridePage - 1) * OVERRIDE_PAGE_SIZE;
-    const pageItems = filtered.slice(start, start + OVERRIDE_PAGE_SIZE);
-
-    document.getElementById('override-search-hint').textContent =
-        keyword ? `找到 ${(total).toLocaleString()} 筆` : `共 ${(state.subscribers.length).toLocaleString()} 筆`;
-
-    document.getElementById('override-tbody').innerHTML = pageItems.map(({ s, i }) => `
-        <tr>
-            <td style="font-weight:600;color:var(--text)">${s.username}</td>
-            <td>${tierBadge(s.tier)}</td>
-            <td>${typeBadge(s.subType)}</td>
-            <td>${isFounder(s) ? '<span class="badge b-founder">是</span>' : '-'}</td>
-            <td>${getMonthMult(s) > 1 ? `<span class="chip" style="color:var(--text2)">${formatMult(getMonthMult(s))}</span>` : '-'}</td>
-            <td><input type="number" value="${s.customMult !== undefined ? s.customMult : getTierBase(s.tier)}"
-                min="0" max="9999" style="width:70px;text-align:center;padding:4px 6px"
-                onchange="setCustomMult(${i},this.value)"></td>
-            <td style="${getTickets(s) > 0 ? 'color:var(--accent);font-weight:600' : ''}">${getTickets(s)}</td>
-            <td><button class="btn btn-sm ${s.excluded ? 'btn-accent' : 'btn-danger'}"
-                onclick="toggleExclude(${i})">${s.excluded ? '恢復' : '排除'}</button></td>
-        </tr>
-    `).join('');
-
-    const pager = document.getElementById('override-pager');
-    if (totalPages <= 1) {
-        pager.innerHTML = `<span style="font-size:12px;color:var(--text3)">共 ${(total).toLocaleString()} 筆</span>`;
-        return;
-    }
-    const rangeStart = start + 1;
-    const rangeEnd = Math.min(overridePage * OVERRIDE_PAGE_SIZE, total);
-    const range = 2;
-    let pageButtons = '';
-    for (let p = 1; p <= totalPages; p++) {
-        if (p === 1 || p === totalPages || (p >= overridePage - range && p <= overridePage + range)) {
-            pageButtons += `<button class="btn btn-sm${p === overridePage ? ' btn-accent' : ''}" onclick="gotoOverridePage(${p})">${p}</button>`;
-        } else if (p === overridePage - range - 1 || p === overridePage + range + 1) {
-            pageButtons += `<span style="color:var(--text3);font-size:12px;padding:0 2px">…</span>`;
-        }
-    }
-    pager.innerHTML = `
-        <span style="font-size:12px;color:var(--text3)">${rangeStart}–${rangeEnd} / ${(total).toLocaleString()} 筆</span>
-        <button class="btn btn-sm" onclick="gotoOverridePage(${overridePage - 1})" ${overridePage <= 1 ? 'disabled' : ''}>‹</button>
-        ${pageButtons}
-        <button class="btn btn-sm" onclick="gotoOverridePage(${overridePage + 1})" ${overridePage >= totalPages ? 'disabled' : ''}>›</button>
-    `;
-}
-
-let overrideSearchTimer = null;
-function onOverrideSearch(val) {
-    clearTimeout(overrideSearchTimer);
-    overrideSearchTimer = setTimeout(() => {
-        overrideFilter = val.trim();
-        overridePage = 1;
-        renderOverrides();
-    }, 200);
-}
-
-function gotoOverridePage(p) {
-    const keyword = overrideFilter.toLowerCase();
-    const filtered = keyword
-        ? state.subscribers.filter(s => s.username.toLowerCase().includes(keyword))
-        : state.subscribers;
-    const totalPages = Math.max(1, Math.ceil(filtered.length / OVERRIDE_PAGE_SIZE));
-    overridePage = Math.max(1, Math.min(p, totalPages));
-    renderOverrides();
-    document.getElementById('custom-overrides-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-// ── Draw ──
-function refreshDraw() {
-    const pool = state.subscribers.filter(s => !s.excluded);
-    const has = pool.length > 0;
-    document.getElementById('draw-no-data').style.display = has ? 'none' : 'block';
-    document.getElementById('draw-content').style.display = has ? 'block' : 'none';
-    if (!has) return;
-    const winnersSet = state.excludeWinners ? new Set(state.history.map(h => h.username.toLowerCase())) : null;
-    const eligible = pool.filter(s => !winnersSet || !winnersSet.has(s.username.toLowerCase()));
-    const totalTickets = eligible.reduce((a, s) => a + getTickets(s), 0);
-    document.getElementById('draw-stats').innerHTML = [
-        [eligible.length, '可參與人數'],
-        [state.subscribers.length - pool.length, '已排除'],
-        [winnersSet ? winnersSet.size : 0, '已中獎'],
-        [totalTickets, '總票數']
-    ].map(([n, l]) => `<div class="stat-card"><div class="stat-n">${(n).toLocaleString()}</div><div class="stat-l">${l}</div></div>`).join('');
-    const sorted = [...eligible].sort((a, b) => getTickets(b) - getTickets(a)).slice(0, 15);
-    const maxT = sorted[0] ? getTickets(sorted[0]) : 1;
-    document.getElementById('pool-preview').innerHTML = sorted.map(s => {
-        const t = getTickets(s),
-            pct = totalTickets > 0 ? (t / totalTickets * 100).toFixed(1) : '0.0',
-            w = totalTickets > 0 ? (t / maxT * 100).toFixed(1) : '0';
-        return `<div class="pool-item">
-                    <div class="pool-item-head">
-                        <div class="pool-item-name">${tierBadge(s.tier)}<span>${s.username}</span></div>
-                        <span class="pool-item-pct">${t} 票 / ${pct}%</span>
-                    </div>
-                    <div class="pool-bar"><div class="pool-fill" style="width:${w}%"></div></div>
-                </div>`;
-    }).join('');
-
-    updateDrawSettingsSummary();
-}
-
-const LS_DRAW_DURATION = 'lottery_draw_duration';
-const LS_DRAW_ANIMATION = 'lottery_draw_animation';
-
-function getDrawDuration() {
-    return parseInt(localStorage.getItem(LS_DRAW_DURATION)) || 3;
-}
-
-function getDrawAnimation() {
-    const v = localStorage.getItem(LS_DRAW_ANIMATION);
-    return v === null ? true : v === 'on';
-}
-
-function setDrawDuration(sec) {
-    sec = Math.max(1, Math.min(60, parseInt(sec) || 3));
-    localStorage.setItem(LS_DRAW_DURATION, sec);
-    const input = document.getElementById('draw-settings-duration-input');
-    if (input) input.value = sec;
-    updateDrawSettingsPresetUI();
-    updateDrawSettingsSummary();
-}
-
-function onDrawDurationCustom(val) {
-    const sec = Math.max(1, Math.min(60, parseInt(val) || 3));
-    localStorage.setItem(LS_DRAW_DURATION, sec);
-    updateDrawSettingsPresetUI();
-    updateDrawSettingsSummary();
-}
-
-function updateDrawSettingsPresetUI() {
-    const cur = getDrawDuration();
-    document.querySelectorAll('#draw-settings-presets button').forEach(btn => {
-        const sec = parseInt(btn.dataset.sec);
-        btn.className = sec === cur ? 'btn btn-sm btn-accent' : 'btn btn-sm';
-    });
-}
-
-function toggleDrawAnimation(val) {
-    localStorage.setItem(LS_DRAW_ANIMATION, val ? 'on' : 'off');
-    document.getElementById('anim-btn-on').className = val ? 'btn btn-sm btn-accent' : 'btn btn-sm';
-    document.getElementById('anim-btn-off').className = val ? 'btn btn-sm' : 'btn btn-sm btn-accent';
-    updateDrawSettingsSummary();
-}
-
-function updateDrawSettingsSummary() {
-    const el = document.getElementById('draw-settings-summary');
-    if (!el) return;
-    el.textContent = `${getDrawDuration()} 秒 · 動畫${getDrawAnimation() ? '開啟' : '關閉'}`;
-}
-
-function openDrawSettingsModal() {
-    const input = document.getElementById('draw-settings-duration-input');
-    if (input) input.value = getDrawDuration();
-    updateDrawSettingsPresetUI();
-    const anim = getDrawAnimation();
-    document.getElementById('anim-btn-on').className = anim ? 'btn btn-sm btn-accent' : 'btn btn-sm';
-    document.getElementById('anim-btn-off').className = anim ? 'btn btn-sm' : 'btn btn-sm btn-accent';
-    document.getElementById('draw-settings-modal').classList.add('open');
-}
-
-function closeDrawSettingsModal() {
-    document.getElementById('draw-settings-modal').classList.remove('open');
-}
-
-// 建池
-function buildPool() {
-    const winnersSet = state.excludeWinners
-        ? new Set(state.history.map(h => h.username.toLowerCase()))
-        : null;
-
-    const entries = [];
-    let cumulative = 0;
-
-    state.subscribers.filter(s => !s.excluded).forEach(s => {
-        if (winnersSet && winnersSet.has(s.username.toLowerCase())) return;
-        const t = getTickets(s);
-        if (t <= 0) return;
-        cumulative += t;
-        entries.push({ sub: s, weight: cumulative });
-    });
-
-    return { entries, total: cumulative };
-}
-
-// 新增權重
-function weightedPick(pool) {
-    const r = Math.random() * pool.total;
-    let lo = 0, hi = pool.entries.length - 1;
-    while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (pool.entries[mid].weight < r) lo = mid + 1;
-        else hi = mid;
-    }
-    return pool.entries[lo].sub;
-}
-
-function toggleExcludeWinner() {
-    state.excludeWinners = !state.excludeWinners;
-    applyExcludeWinnersUI();
-    saveSession();
-    refreshDraw();
-}
-
-function applyExcludeWinnersUI() {
-    const on = state.excludeWinners;
-    const btn = document.getElementById('exclude-winner-btn');
-    const lbl = document.getElementById('exclude-winner-label');
-    if (!btn) return;
-    if (on) {
-        btn.classList.add('btn-accent');
-        btn.style.color = 'var(--danger)';
-        btn.style.borderColor = 'rgba(255,107,107,0.3)';
-        btn.style.background = 'rgba(255,107,107,0.08)';
-        lbl.textContent = '排除中獎者';
-    } else {
-        btn.className = 'btn';
-        btn.style.color = '';
-        btn.style.borderColor = '';
-        btn.style.background = '';
-        lbl.textContent = '中獎可重複';
-    }
-}
-
-function getDrawCount() {
-    if (!selectedPrizeId) return 1;
-    const prize = state.prizes.find(p => p.id === selectedPrizeId);
-    if (!prize) return 1;
-    return Math.max(1, prizeRemaining(prize));
-}
-
-function finishDrawAnimation(pool, drawCount) {
-    clearInterval(drawInterval);
-    drawInterval = null;
-
-    const drawBtn = document.getElementById('draw-btn');
-    const stopBtn = document.getElementById('stop-draw-btn');
-    drawBtn.disabled = false;
-    drawBtn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4V8z" fill="currentColor" stroke="none"/></svg> 開始抽獎`;
-    if (stopBtn) stopBtn.style.display = 'none';
-    const durationWrap = document.getElementById('draw-duration-wrap');
-    if (durationWrap) { durationWrap.style.pointerEvents = ''; durationWrap.style.opacity = ''; }
-
-    const winners = [];
-    const need = drawCount;
-
-    if (state.excludeWinners) {
-        const tempEntries = pool.entries.map(e => ({ ...e }));
-        const pickedNames = new Set();
-
-        while (winners.length < need && tempEntries.length > 0) {
-            let cumTotal = 0;
-            const fresh = [];
-            for (const entry of tempEntries) {
-                const t = getTickets(entry.sub);
-                if (t <= 0) continue;
-                cumTotal += t;
-                fresh.push({ sub: entry.sub, weight: cumTotal });
-            }
-            if (!cumTotal) break;
-
-            const r = Math.random() * cumTotal;
-            let lo = 0, hi = fresh.length - 1;
-            while (lo < hi) {
-                const mid = (lo + hi) >> 1;
-                if (fresh[mid].weight < r) lo = mid + 1;
-                else hi = mid;
-            }
-            const picked = fresh[lo].sub;
-
-            if (!pickedNames.has(picked.username.toLowerCase())) {
-                winners.push(picked);
-                pickedNames.add(picked.username.toLowerCase());
-            }
-            const idx = tempEntries.findIndex(e => e.sub.username === picked.username);
-            if (idx >= 0) tempEntries.splice(idx, 1);
-        }
-    } else {
-        for (let i = 0; i < need; i++) {
-            const picked = weightedPick(pool);
-            winners.push(picked);
-        }
-    }
-
-    showWinner(winners, pool.total);
-}
-
-function stopDraw() {
-    if (!drawInterval) return;
-    const stage = document.getElementById('draw-stage');
-    const nameEl = stage.querySelector('.roll-name');
-    finishDrawAnimation(window._pendingDrawPool, window._pendingDrawCount);
-}
-
-function startDraw() {
-    const pool = buildPool();
-    if (!pool.entries.length) { toast('抽獎池為空'); return; }
-    if (drawInterval) clearInterval(drawInterval);
-
-    const drawBtn = document.getElementById('draw-btn');
-    const stopBtn = document.getElementById('stop-draw-btn');
-    drawBtn.disabled = true;
-    drawBtn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4V8z" fill="currentColor" stroke="none"/></svg> <span id="draw-btn-countdown"></span>`;
-
-    if (stopBtn) stopBtn.style.display = 'inline-flex';
-
-    const durationWrap = document.getElementById('draw-duration-wrap');
-    if (durationWrap) { durationWrap.style.pointerEvents = 'none'; durationWrap.style.opacity = '0.4'; }
-
-    const drawCount = getDrawCount();
-    window._pendingDrawPool = pool;
-    window._pendingDrawCount = drawCount;
-
-    const uniqueSubs = [...new Map(pool.entries.map(e => [e.sub.username.toLowerCase(), e.sub])).values()];
-    for (let i = uniqueSubs.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [uniqueSubs[i], uniqueSubs[j]] = [uniqueSubs[j], uniqueSubs[i]];
-    }
-    let rollIdx = 0;
-
-    const stage = document.getElementById('draw-stage');
-    let tick = 0;
-    const total = Math.round(getDrawDuration() * 1000 / 80);
-
-    if (!getDrawAnimation()) {
-        stage.innerHTML = `<div class="draw-rolling"><div class="roll-name no-anim" style="font-size:18px;letter-spacing:0.05em;color:var(--text3)">抽獎進行中 ...</div></div>`;
-    }
-
-    drawInterval = setInterval(() => {
-        if (rollIdx >= uniqueSubs.length) {
-            rollIdx = 0;
-            for (let i = uniqueSubs.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [uniqueSubs[i], uniqueSubs[j]] = [uniqueSubs[j], uniqueSubs[i]];
-            }
-        }
-        const r = uniqueSubs[rollIdx++];
-        if (getDrawAnimation()) {
-            stage.innerHTML = `<div class="draw-rolling"><div class="roll-name">${r.username}</div></div>`;
-        }
-        tick++;
-        const remainSec = Math.max(1, Math.ceil((total - tick) * 80 / 1000));
-        const countdown = document.getElementById('draw-btn-countdown');
-        if (countdown) countdown.textContent = remainSec + 's';
-        if (tick >= total) finishDrawAnimation(pool, drawCount);
-    }, 80);
-}
-
-function showWinner(winners, poolSize) {
-    const prize = selectedPrizeId ? state.prizes.find(p => p.id === selectedPrizeId) : null;
-    const stage = document.getElementById('draw-stage');
-    const time = new Date().toLocaleString();
-    if (winners.length === 1) {
-        const w = winners[0];
-        const tickets = getTickets(w);
-        const pct = poolSize > 0 ? (tickets / poolSize * 100).toFixed(2) : '0.00';
-        stage.innerHTML = `<div class="draw-winner">
-                    <div class="w-label">— 恭喜得獎 —</div>
-                    <div class="w-name">${w.username}</div>
-                    <div class="w-badges">${tierBadge(w.tier)}${typeBadge(w.subType)}${isFounder(w) ? '<span class="badge b-founder">創建者</span>' : ''}${prize ? `<span class="prize-tag">${prize.name}</span>` : ''}</div>
-                    <div class="w-meta">${tickets} 票 &nbsp;·&nbsp; 中獎機率 ${pct}%</div>
-                </div>`;
-    } else {
-        stage.innerHTML = `
-                <div style="text-align:center;margin-bottom:10px;margin-top:10px">
-                    <div style="font-size:12px;color:var(--text3);letter-spacing:0.08em">— 恭喜以下 ${winners.length} 位得獎者 —</div>
-                    ${prize ? `<div style="margin-top:6px"><span class="prize-tag">${prize.name}</span></div>` : ''}
-                </div>
-                <div class="multi-winner-list" style="margin-bottom:10px;">
-                    ${winners.map((w, i) => `
-                        <div class="multi-winner-item" style="animation-delay:${i * 0.06}s">
-                            <div class="mw-rank">#${state.history.length + i + 1}</div>
-                            <div class="mw-name">${w.username}</div>
-                            <div class="mw-badges">${tierBadge(w.tier)}${typeBadge(w.subType)}${isFounder(w) ? '<span class="badge b-founder">創建者</span>' : ''}</div>
-                        </div>
-                    `).join('')}
-                </div>`;
-    }
-    document.getElementById('draw-btn').disabled = false;
-
-    winners.forEach(w => {
-        const tickets = getTickets(w);
-        const pct = poolSize > 0 ? (tickets / poolSize * 100).toFixed(2) : '0.00';
-        state.history.push({
-            username: w.username,
-            tier: w.tier,
-            subType: w.subType,
-            founder: w.founder,
-            tickets,
-            pct,
-            prizeId: prize ? prize.id : null,
-            prize: prize ? prize.name : null,
-            time,
-            session: state.sessionName
-        });
-    });
-    startDrawEffect();
-    saveSession();
-    renderHistory();
-    renderPrizes();
-    updatePrizePickBtn();
-    refreshDraw();
-}
-
-// ── History ──
-function historyItemHTML(h, i) {
-    return `<div class="history-item">
-                <div class="hi-rank ${i === 0 ? 'first' : ''}">#${i + 1}</div>
-                <div class="hi-info">
-                    <div class="hi-name">${h.username}${h.prize ? ` <span class="prize-tag" style="font-size:11px;margin-left:4px">${h.prize}</span>` : ''}</div>
-                    <div class="hi-meta">${tierBadge(h.tier)}${typeBadge(h.subType)}<span>${h.tickets} 票</span><span>${h.pct}% 機率</span></div>
-                </div>
-                <div class="hi-time">${h.time}</div>
-            </div>`;
-}
-
-function renderHistory() {
-    const count = state.history.length;
-    const emptyHTML = '<div class="empty">尚無紀錄</div>';
-    const listHTML = count ? state.history.map((h, i) => historyItemHTML(h, i)).join('') : emptyHTML;
-    ['draw-history-list', 'history-list'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.innerHTML = listHTML;
-    });
-    const dc = document.getElementById('draw-history-count');
-    if (dc) dc.textContent = count + ' 筆';
-    const hc = document.getElementById('history-count');
-    if (hc) hc.textContent = count + ' 筆紀錄';
-}
-
-function clearHistory() {
-    if (!state.history.length) return;
-    if (!confirm('確定清除本場次所有紀錄？')) return;
-    state.history = [];
-    saveSession();
-    renderHistory();
-    renderPrizes();
-    updatePrizePickBtn();
-    refreshDraw();
-    toast('紀錄已清除');
-    const stage = document.getElementById('draw-stage');
-    stage.innerHTML = `<div class="draw-idle">按下「開始抽獎」</div>`;
-}
-
-// ── Sessions ──
-function createSession() {
-    const name = document.getElementById('new-session-input').value.trim();
-    if (!name) {
-        toast('請輸入場次名稱');
-        return;
-    }
-    const id = 'session_' + Date.now();
-    state.sessionId = id;
-    state.sessionName = name;
-    state.subscribers = [];
-    state.botNames = [...defaultBotNames];
-    state.history = [];
-    state.prizes = [];
-    state.recurringOnly = false;
-    state.excludeWinners = false;
-    state.mults = {
-        t1: 1,
-        t2: 5,
-        t3: 10,
-        gift: 1,
-        prime: 1,
-        founder: 1
-    };
-    state.monthBonus = defaultMonthBonus();
-    saveSession();
-    applyState();
-    document.getElementById('new-session-input').value = '';
-    toast('場次已建立：' + name);
-    renderSessions();
-}
-
-function switchSession(id) {
-    if (loadSession(id)) {
-        saveSession();
-        tablePage = 1;
-        tableFilter = '';
-        overridePage = 1;
-        overrideFilter = '';
-        const oi = document.getElementById('override-search-input');
-        if (oi) oi.value = '';
-        applyState();
-        toast('已切換至：' + state.sessionName);
-    }
-}
-
-function renderSessions() {
-    const el = document.getElementById('sessions-list');
-    const sessions = getAllSessions();
-    const keys = Object.keys(sessions).sort((a, b) => (sessions[b].updatedAt || 0) - (sessions[a].updatedAt || 0));
-    if (!keys.length) {
-        el.innerHTML = '<div class="empty">尚無場次</div>';
-        return;
-    }
-    el.innerHTML = keys.map(id => {
-        const s = sessions[id];
-        const isActive = id === state.sessionId;
-        return `<div class="session-item">
-                    <div style="flex:1">
-                        <div class="si-title">${s.name || '未命名'}${isActive ? ' <span style="color:var(--accent);font-size:11px;">[目前]</span>' : ''}</div>
-                        <div class="si-meta">${(s.subscribers || []).length} 位訂閱者 &nbsp;·&nbsp; ${(s.history || []).length} 筆抽獎紀錄</div>
-                    </div>
-                    <div class="si-actions">
-                        ${!isActive ? `<button class="btn btn-sm btn-accent" onclick="switchSession('${id}')">切換</button>` : ''}
-                        <button class="btn btn-sm btn-danger" onclick="delSession('${id}')">刪除</button>
-                    </div>
-                </div>`;
-    }).join('');
-}
-
-function delSession(id) {
-    const sessions = getAllSessions();
-    const name = sessions[id]?.name || id;
-    if (!confirm(`確定刪除場次「${name}」？此操作不可復原。`)) return;
-    deleteSession(id);
-    renderSessions();
-    renderTable();
-    refreshDraw();
-    renderHistory();
-    updateSidebarSession();
-    refreshExportSelect();
-    toast('場次已刪除');
-}
-
-// ── Toast ──
-let toastTimer;
-
-function toast(msg) {
-    const el = document.getElementById('toast');
-    el.textContent = msg;
-    el.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
-}
-
-// ── Prizes ──
-function addPrize() {
-    const name = document.getElementById('prize-name-input').value.trim();
-    if (!name) {
-        toast('請輸入獎品名稱');
-        return;
-    }
-    const desc = document.getElementById('prize-desc-input').value.trim();
-    const qty = Math.max(1, parseInt(document.getElementById('prize-qty-input').value) || 1);
-    state.prizes.push({
-        id: 'p_' + Date.now(),
-        name,
-        desc,
-        qty
-    });
-    saveSession();
-    document.getElementById('prize-name-input').value = '';
-    document.getElementById('prize-desc-input').value = '';
-    document.getElementById('prize-qty-input').value = '1';
-    renderPrizes();
-    toast('獎品已新增：' + name);
-}
-
-function deletePrize(id) {
-    state.prizes = state.prizes.filter(p => p.id !== id);
-    if (selectedPrizeId === id) {
-        selectedPrizeId = null;
-        updatePrizePickBtn();
-    }
-    saveSession();
-    renderPrizes();
-}
-
-function movePrize(id, dir) {
-    const i = state.prizes.findIndex(p => p.id === id);
-    if (i < 0) return;
-    const j = i + dir;
-    if (j < 0 || j >= state.prizes.length) return;
-    [state.prizes[i], state.prizes[j]] = [state.prizes[j], state.prizes[i]];
-    saveSession();
-    renderPrizes();
-}
-
-function clearPrizes() {
-    if (!state.prizes.length) return;
-    if (!confirm('確定清除所有獎品？')) return;
-    state.prizes = [];
-    selectedPrizeId = null;
-    saveSession();
-    renderPrizes();
-    updatePrizePickBtn();
-    toast('獎品已清除');
-}
-
-function renderPrizes() {
-    const el = document.getElementById('prizes-list');
-    if (!state.prizes.length) {
-        el.innerHTML = '<div class="empty">尚無獎品，請先新增</div>';
-        return;
-    }
-    el.innerHTML = state.prizes.map((p, i) => {
-        const used = prizeUsedCount(p.id),
-            remaining = Math.max(0, p.qty - used);
-        const qtyLabel = p.qty > 1 ?
-            `<span class="prize-qty-badge ${used > 0 ? 'prize-qty-used' : ''}">x${remaining} / ${p.qty}</span>` :
-            `<span class="prize-qty-badge">x${p.qty}</span>`;
-        return `<div class="prize-item">
-                    <div class="prize-order ${i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : ''}">${i + 1}</div>
-                    <div class="prize-info">
-                        <div class="prize-name">${p.name} ${qtyLabel}</div>
-                        ${p.desc ? `<div class="prize-desc">${p.desc}</div>` : ''}
-                    </div>
-                    <div class="prize-actions">
-                        <button class="btn btn-sm" onclick="movePrize('${p.id}',-1)" ${i === 0 ? 'disabled' : ''}>↑</button>
-                        <button class="btn btn-sm" onclick="movePrize('${p.id}',1)" ${i === state.prizes.length - 1 ? 'disabled' : ''}>↓</button>
-                        <button class="btn btn-sm btn-danger" onclick="deletePrize('${p.id}')">刪除</button>
-                    </div>
-                </div>`;
-    }).join('');
-}
-
-function openPrizeModal() {
-    if (!state.prizes.length) {
-        toast('請先在「獎品列表」頁面新增獎品');
-        return;
-    }
-    document.getElementById('pm-choices').innerHTML = state.prizes.map((p, i) => {
-        const remaining = prizeRemaining(p);
-        const depleted = remaining <= 0;
-        return `<div class="prize-select-card ${selectedPrizeId === p.id ? 'selected' : ''} ${depleted ? 'depleted' : ''}" data-pid="${p.id}" onclick="${depleted ? 'void 0' : 'selPrize(this)'}">
-                    <div style="font-size:17px;font-weight:700;color:var(--text3);min-width:24px">${i + 1}</div>
-                    <div style="flex:1">
-                        <div class="ps-name">${p.name}
-                            ${p.qty > 1 ? `<span style="font-size:11px;color:${depleted ? 'var(--danger)' : 'var(--text3)'}">剩 ${remaining} / ${p.qty}</span>` : `<span style="font-size:11px;color:var(--text3)">x${p.qty}</span>`}
-                        </div>
-                        ${p.desc ? `<div class="ps-desc">${p.desc}</div>` : ''}
-                    </div>
-                    ${depleted ? '<span style="font-size:11px;color:var(--danger)">已用完</span>' : ''}
-                </div>`;
-    }).join('');
-    document.getElementById('prize-modal').classList.add('open');
-}
-
-function selPrize(el) {
-    el.closest('#pm-choices').querySelectorAll('.prize-select-card').forEach(c => c.classList.remove('selected'));
-    el.classList.add('selected');
-}
-
-function confirmPrizeSelect() {
-    const sel = document.querySelector('#pm-choices .prize-select-card.selected');
-    selectedPrizeId = sel ? sel.dataset.pid : null;
-    document.getElementById('prize-modal').classList.remove('open');
-    updatePrizePickBtn();
-}
-
-function closePrizeModal(clear) {
-    if (clear) {
-        selectedPrizeId = null;
-        updatePrizePickBtn();
-    }
-    document.getElementById('prize-modal').classList.remove('open');
-}
-
-function updatePrizePickBtn() {
-    const prize = selectedPrizeId ? state.prizes.find(p => p.id === selectedPrizeId) : null;
-    const lbl = document.getElementById('prize-pick-label');
-    const btn = document.getElementById('prize-pick-btn');
-    if (prize && prizeRemaining(prize) <= 0) {
-        selectedPrizeId = null;
-        lbl.textContent = '選擇獎品';
-        btn.className = 'btn';
-        btn.style.color = '';
-        btn.style.borderColor = '';
-        btn.style.background = '';
-        toast('獎品已全數發出，已自動取消選擇');
-        return;
-    }
-    if (prize) {
-        const remaining = prizeRemaining(prize);
-        lbl.textContent = prize.qty > 1 ? `${prize.name}（剩 ${remaining}）` : prize.name;
-        btn.classList.add('btn-accent');
-        btn.style.color = 'var(--t3)';
-        btn.style.borderColor = 'rgba(255,208,128,0.3)';
-        btn.style.background = 'rgba(255,208,128,0.08)';
-    } else {
-        lbl.textContent = '選擇獎品';
-        btn.className = 'btn';
-        btn.style.color = '';
-        btn.style.borderColor = '';
-        btn.style.background = '';
-    }
-}
-
-// ── Transfer (Export / Import) ──
-
-function refreshExportSelect() {
-    const sel = document.getElementById('export-session-select');
-    if (!sel) return;
-    const sessions = getAllSessions();
-    const keys = Object.keys(sessions).sort((a, b) => (sessions[b].updatedAt || 0) - (sessions[a].updatedAt || 0));
-    sel.innerHTML = '<option value="">— 請選擇 —</option>' +
-        keys.map(id => {
-            const s = sessions[id];
-            const isActive = id === state.sessionId;
-            return `<option value="${id}" ${isActive ? 'selected' : ''}>${s.name || '未命名'}${isActive ? ' [目前]' : ''}</option>`;
-        }).join('');
-    sel.onchange = updateExportPreview;
-    updateExportPreview();
-}
-
-function updateExportPreview() {
-    const sel = document.getElementById('export-session-select');
-    const preview = document.getElementById('export-preview');
-    if (!sel || !preview) return;
-    const id = sel.value;
-    if (!id) {
-        preview.style.display = 'none';
-        return;
-    }
-    const sessions = getAllSessions();
-    const s = sessions[id];
-    if (!s) {
-        preview.style.display = 'none';
-        return;
-    }
-    preview.style.display = 'block';
-    preview.innerHTML = `
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
-                    <div><div style="color:var(--text3);font-size:11px;margin-bottom:2px">場次名稱</div><div style="color:var(--text);font-weight:600">${s.name || '未命名'}</div></div>
-                    <div><div style="color:var(--text3);font-size:11px;margin-bottom:2px">訂閱者</div><div style="color:var(--accent);font-weight:600">${(s.subscribers || []).length} 位</div></div>
-                    <div><div style="color:var(--text3);font-size:11px;margin-bottom:2px">抽獎紀錄</div><div style="color:var(--accent);font-weight:600">${(s.history || []).length} 筆</div></div>
-                    <div><div style="color:var(--text3);font-size:11px;margin-bottom:2px">獎品</div><div style="color:var(--t3);font-weight:600">${(s.prizes || []).length} 項</div></div>
-                    <div><div style="color:var(--text3);font-size:11px;margin-bottom:2px">最後更新</div><div>${s.updatedAt ? new Date(s.updatedAt).toLocaleString() : '—'}</div></div>
-                </div>`;
-}
-
-function exportSession() {
-    const sel = document.getElementById('export-session-select');
-    const id = sel ? sel.value : state.sessionId;
-    if (!id) {
-        toast('請先選擇要匯出的場次');
-        return;
-    }
-    const sessions = getAllSessions();
-    const s = sessions[id];
-    if (!s) {
-        toast('找不到場次資料');
-        return;
-    }
-    const exportData = {
-        _type: 'lottery_session_export',
-        _version: 1,
-        exportedAt: new Date().toISOString(),
-        session: {
-            id,
-            ...s
-        }
-    };
-    downloadJSON(exportData, `抽獎場次_${s.name || id}_${new Date().toISOString().split('T')[0]}.json`);
-    toast('場次已匯出：' + (s.name || id));
-}
-
-function exportAllSessions() {
-    const sessions = getAllSessions();
-    const keys = Object.keys(sessions);
-    if (!keys.length) {
-        toast('沒有任何場次可以匯出');
-        return;
-    }
-    const exportData = {
-        _type: 'lottery_all_sessions_export',
-        _version: 1,
-        exportedAt: new Date().toISOString(),
-        sessions: sessions
-    };
-    downloadJSON(exportData, `抽獎全部場次_${new Date().toISOString().split('T')[0]}.json`);
-    toast(`已匯出 ${keys.length} 個場次`);
-}
-
-function downloadJSON(data, filename) {
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: 'application/json'
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-}
-
-function handleDragOver(e) {
-    e.preventDefault();
-    document.getElementById('import-drop-zone').classList.add('drag-over');
-}
-
-function handleDragLeave(e) {
-    document.getElementById('import-drop-zone').classList.remove('drag-over');
-}
-
-function handleDrop(e) {
-    e.preventDefault();
-    document.getElementById('import-drop-zone').classList.remove('drag-over');
-    const file = e.dataTransfer.files[0];
-    if (file) processImportFile(file);
-}
-
-function loadImportFile(input) {
-    const file = input.files[0];
-    if (file) processImportFile(file);
-    input.value = '';
-}
-
-function processImportFile(file) {
-    if (!file.name.endsWith('.json')) {
-        toast('請上傳 .json 格式的檔案');
-        return;
-    }
-    const reader = new FileReader();
-    reader.onload = e => {
+    function recall(key) {
         try {
-            const data = JSON.parse(e.target.result);
-            validateAndPreviewImport(data, file.name);
-        } catch {
-            toast('檔案格式錯誤，請確認是有效的 JSON 檔案');
+            return localStorage.getItem(key);
+        } catch (e) {
+            return null;
         }
-    };
-    reader.readAsText(file, 'UTF-8');
-}
-
-function validateAndPreviewImport(data, filename) {
-    let sessions = {};
-    let isSingle = false;
-
-    if (data._type === 'lottery_session_export' && data.session) {
-        isSingle = true;
-        const s = data.session;
-        sessions[s.id || ('imported_' + Date.now())] = {
-            name: s.name,
-            subscribers: s.subscribers || [],
-            history: s.history || [],
-            prizes: s.prizes || [],
-            mults: s.mults || {},
-            recurringOnly: s.recurringOnly || false,
-            excludeWinners: s.excludeWinners || false,
-            monthBonus: normalizeMonthBonus(s.monthBonus),
-            botNames: s.botNames || [...defaultBotNames],
-            updatedAt: s.updatedAt || Date.now()
-        };
-    } else if (data._type === 'lottery_all_sessions_export' && data.sessions) {
-        sessions = data.sessions;
-    } else {
-        toast('不支援的檔案格式');
-        return;
     }
 
-    pendingImportData = {
-        sessions,
-        filename
-    };
+    function newId(prefix, taken) {
+        let id = prefix + Date.now();
+        while (Object.hasOwn(taken, id)) id += '_';
+        return id;
+    }
 
-    const sessionKeys = Object.keys(sessions);
-    const existing = getAllSessions();
-    const conflicts = sessionKeys.filter(id => {
-        const s = sessions[id];
-        return Object.values(existing).some(e => e.name === s.name);
-    });
+    function sessionIds(sessions) {
+        return Object.keys(sessions).sort((a, b) => (Number(sessions[b].updatedAt) || 0) - (Number(sessions[a].updatedAt) || 0));
+    }
 
-    const previewEl = document.getElementById('import-preview-content');
-    previewEl.innerHTML = `
-                <div style="margin-bottom:8px">
-                    <span style="color:var(--text);font-weight:600">檔案：</span>${filename}
-                    <span style="margin-left:8px;color:var(--text3)">匯出時間：${data.exportedAt ? new Date(data.exportedAt).toLocaleString() : '未知'}</span>
-                </div>
-                <div style="display:grid;gap:6px">
-                    ${sessionKeys.map(id => {
-        const s = sessions[id];
-        const hasConflict = Object.values(existing).some(e => e.name === s.name);
-        return `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg2);border-radius:6px;border:1px solid ${hasConflict ? 'rgba(255,208,128,0.3)' : 'var(--border)'}">
-                            ${hasConflict ? '<span style="color:var(--t3);font-size:11px">⚠ 衝突</span>' : '<span style="color:var(--founder);font-size:11px">✓ 新增</span>'}
-                            <span style="color:var(--text);font-weight:600">${s.name || '未命名'}</span>
-                            <span style="color:var(--text3);font-size:11px">${(s.subscribers || []).length} 位訂閱者 · ${(s.history || []).length} 筆紀錄 · ${(s.prizes || []).length} 項獎品</span>
-                        </div>`;
-    }).join('')}
-                </div>
-                ${conflicts.length > 0 ? `<div style="margin-top:8px;font-size:12px;color:var(--t3)">⚠ 發現 ${conflicts.length} 個場次名稱衝突，請選擇處理方式</div>` : ''}
-            `;
+    function saveSession() {
+        const { id, ...data } = state;
+        const sessions = readSessions();
+        sessions[id] = { ...data, updatedAt: Date.now() };
+        if (writeSessions(sessions)) remember(LS_ACTIVE, id);
+    }
 
-    document.getElementById('import-drop-zone').style.display = 'none';
-    document.getElementById('import-json-preview').style.display = 'block';
-}
+    function useSession(id, data) {
+        cancelDraw();
+        state = { id, ...data };
+        selectedPrizeId = null;
+        listTable.reset();
+        overrideTable.reset();
+        paintIdleStage();
+    }
 
-function confirmImport() {
-    if (!pendingImportData) return;
-    const {
-        sessions
-    } = pendingImportData;
-    const conflictMode = document.getElementById('import-conflict-mode').value;
-    const existing = getAllSessions();
+    function loadSession(id) {
+        const sessions = readSessions();
+        if (!id || !Object.hasOwn(sessions, id)) return false;
+        useSession(id, normSession(sessions[id], []));
+        return true;
+    }
 
-    let importedCount = 0;
-    let skippedCount = 0;
+    function openNewSession(name) {
+        useSession(newId('session_', readSessions()), normSession({ name }, DEFAULT_BOTS));
+        saveSession();
+    }
 
-    for (const [id, sessionData] of Object.entries(sessions)) {
-        const hasNameConflict = Object.values(existing).some(e => e.name === sessionData.name);
+    function openAnySession() {
+        const ids = sessionIds(readSessions());
+        if (!ids.length || !loadSession(ids[0])) openNewSession('預設場次');
+    }
 
-        if (hasNameConflict) {
-            if (conflictMode === 'skip') {
-                skippedCount++;
-                continue;
-            } else if (conflictMode === 'rename') {
-                const newId = 'imported_' + Date.now() + '_' + importedCount;
-                existing[newId] = {
-                    ...sessionData,
-                    name: sessionData.name + '_匯入'
-                };
-                importedCount++;
-            } else {
-                const existingKey = Object.keys(existing).find(k => existing[k].name === sessionData.name);
-                if (existingKey) {
-                    existing[existingKey] = sessionData;
-                } else {
-                    existing[id] = sessionData;
-                }
-                importedCount++;
+    function commit() {
+        saveSession();
+        refresh();
+    }
+
+    function isFounder(person) {
+        return ['true', 'yes', '1'].includes(person.founder.toLowerCase());
+    }
+
+    function tierBase(person) {
+        return state.mults[TIER_KEYS.get(person.tier)];
+    }
+
+    function typeMult(person) {
+        const type = person.subType.toLowerCase();
+        if (type === 'gift') return state.recurringOnly ? 0 : state.mults.gift;
+        return type === 'prime' ? state.mults.prime : 1;
+    }
+
+    function calcMonthMult(config, months) {
+        if (config.every <= 0 || config.step <= 0) return 1;
+        return round2(Math.min(config.max, 1 + Math.floor(months / config.every) * config.step));
+    }
+
+    function monthMult(person) {
+        const bonus = state.monthBonus;
+        if (!bonus.enabled) return 1;
+        return calcMonthMult(bonus.tiers[TIER_KEYS.get(person.tier)], bonus.basis === 'streak' ? person.streak : person.tenure);
+    }
+
+    function getTickets(person) {
+        if (person.excluded || state.botNames.includes(person.username.toLowerCase())) return 0;
+        const base = person.customMult !== undefined ? person.customMult : tierBase(person);
+        return Math.max(0, round2(base * monthMult(person) * typeMult(person) * (isFounder(person) ? state.mults.founder : 1)));
+    }
+
+    function winnerNames() {
+        return new Set(state.history.map((entry) => entry.username.toLowerCase()));
+    }
+
+    function prizeRemaining(prize) {
+        return Math.max(0, prize.qty - state.history.filter((entry) => entry.prizeId === prize.id).length);
+    }
+
+    function selectedPrize() {
+        return state.prizes.find((prize) => prize.id === selectedPrizeId) || null;
+    }
+
+    function tierBadge(tier) {
+        return el('span', { class: TIER_BADGES[TIER_KEYS.get(tier)] }, tier);
+    }
+
+    function typeName(type) {
+        const names = { gift: '贈禮訂閱', prime: 'Prime 訂閱', recurring: '自主訂閱', paid: '自主訂閱' };
+        const key = type.toLowerCase();
+        return Object.hasOwn(names, key) ? names[key] : type;
+    }
+
+    function personBadges(person) {
+        return [
+            tierBadge(person.tier),
+            person.subType ? el('span', { class: 'badge' }, typeName(person.subType)) : null,
+            isFounder(person) ? el('span', { class: 'badge badge-success' }, '創建者') : null
+        ];
+    }
+
+    function stats(target, items) {
+        target.replaceChildren(...items.map(([label, value]) => el('div', null, el('div', { class: 'stat-label' }, label), el('div', { class: 'stat-value num' }, typeof value === 'number' ? count(value) : value))));
+    }
+
+    function pagedTable(prefix, row) {
+        const search = $(prefix + '-search');
+        const hint = $(prefix + '-hint');
+        const body = $(prefix + '-body');
+        const pager = $(prefix + '-pager');
+        let page = 1;
+        let timer = 0;
+
+        function go(next) {
+            page = next;
+            render();
+            search.scrollIntoView({ block: 'nearest' });
+        }
+
+        function render() {
+            const keyword = search.value.trim().toLowerCase();
+            const people = keyword ? state.subscribers.filter((person) => person.username.toLowerCase().includes(keyword)) : state.subscribers;
+            const pages = Math.max(1, Math.ceil(people.length / PAGE_SIZE));
+            page = Math.min(Math.max(1, page), pages);
+            const start = (page - 1) * PAGE_SIZE;
+
+            hint.textContent = keyword ? `找到 ${count(people.length)} 人` : `共 ${count(people.length)} 人`;
+            body.replaceChildren(...people.slice(start, start + PAGE_SIZE).map(row));
+            if (!people.length) body.append(el('tr', null, el('td', { colspan: 9 }, '找不到這個帳號')));
+
+            pager.hidden = pages <= 1;
+            const button = (label, target, props) => el('button', { class: 'btn btn-sm', type: 'button', onclick: () => go(target), ...props }, label);
+            const numbers = [];
+            for (let p = 1; p <= pages; p++) {
+                if (p === 1 || p === pages || Math.abs(p - page) <= 2) numbers.push(button(String(p), p, p === page ? { class: 'btn btn-sm btn-primary', 'aria-current': 'page' } : {}));
+                else if (Math.abs(p - page) === 3) numbers.push(el('span', { 'aria-hidden': 'true' }, '…'));
             }
-        } else {
-            const newId = Object.keys(existing).includes(id) ? ('imported_' + Date.now() + '_' + importedCount) : id;
-            existing[newId] = sessionData;
-            importedCount++;
+            pager.replaceChildren(
+                button(icon('chevron-left'), page - 1, { disabled: page <= 1, 'aria-label': '上一頁' }),
+                ...numbers,
+                button(icon('chevron-right'), page + 1, { disabled: page >= pages, 'aria-label': '下一頁' }));
+        }
+
+        search.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                page = 1;
+                render();
+            }, 200);
+        });
+
+        return {
+            render,
+            reset() {
+                clearTimeout(timer);
+                page = 1;
+                search.value = '';
+            }
+        };
+    }
+
+    function ticketInput(person, onDone) {
+        return el('input', {
+            type: 'number',
+            class: 'num-input',
+            min: 0,
+            max: 9999,
+            step: 1,
+            value: person.customMult === undefined ? '' : person.customMult,
+            placeholder: tierBase(person),
+            'aria-label': `${person.username} 的票數`,
+            onchange: (e) => {
+                if (e.target.value.trim() === '') delete person.customMult;
+                else person.customMult = whole(e.target.value, 0, 0, 9999);
+                e.target.value = person.customMult === undefined ? '' : person.customMult;
+                saveSession();
+                onDone();
+            }
+        });
+    }
+
+    function excludeButton(person, row) {
+        return el('button', {
+            class: 'btn btn-sm' + (person.excluded ? '' : ' btn-ghost danger-text'),
+            type: 'button',
+            'aria-label': `${person.excluded ? '恢復' : '排除'} ${person.username}`,
+            onclick: (e) => {
+                person.excluded = !person.excluded;
+                saveSession();
+                const next = row(person);
+                e.target.closest('tr').replaceWith(next);
+                next.querySelector('button').focus();
+                renderListStats();
+            }
+        }, person.excluded ? '恢復' : '排除');
+    }
+
+    function listRow(person) {
+        return el('tr', { class: person.excluded ? 'is-excluded' : null },
+            el('td', { class: 'user-name' }, person.username),
+            el('td', null, tierBadge(person.tier)),
+            el('td', null, typeName(person.subType)),
+            el('td', { class: 'num' }, person.tenure),
+            el('td', { class: 'num' }, person.streak),
+            el('td', null, isFounder(person) ? '是' : '-'),
+            el('td', { class: 'num' }, person.date || '-'),
+            el('td', null, ticketInput(person, renderListStats)),
+            el('td', { class: 'text-right' }, excludeButton(person, listRow)));
+    }
+
+    function overrideRow(person) {
+        const total = el('td', { class: 'num ticket-total' }, count(getTickets(person)));
+        const bonus = monthMult(person);
+        return el('tr', { class: person.excluded ? 'is-excluded' : null },
+            el('td', { class: 'user-name' }, person.username),
+            el('td', null, tierBadge(person.tier)),
+            el('td', null, typeName(person.subType)),
+            el('td', null, isFounder(person) ? '是' : '-'),
+            el('td', { class: 'num' }, bonus > 1 ? '×' + bonus : '-'),
+            el('td', null, ticketInput(person, () => {
+                total.textContent = count(getTickets(person));
+            })),
+            total,
+            el('td', { class: 'text-right' }, excludeButton(person, overrideRow)));
+    }
+
+    const listTable = pagedTable('list', listRow);
+    const overrideTable = pagedTable('override', overrideRow);
+
+    function renderListStats() {
+        const people = state.subscribers;
+        const inTier = (tier) => people.filter((person) => person.tier === tier).length;
+        stats($('list-stats'), [
+            ['訂閱者', people.length],
+            ['層級一', inTier('層級一')],
+            ['層級二', inTier('層級二')],
+            ['層級三', inTier('層級三')],
+            ['創建者', people.filter(isFounder).length],
+            ['總票數', round2(people.reduce((sum, person) => sum + getTickets(person), 0))]
+        ]);
+    }
+
+    function renderList() {
+        const has = state.subscribers.length > 0;
+        $('list-empty').hidden = has;
+        $('list-content').hidden = !has;
+        $('clear-list').hidden = !has;
+        if (!has) return;
+        renderListStats();
+        listTable.render();
+    }
+
+    function renderBots() {
+        $('bot-count').textContent = `${state.botNames.length} 個`;
+        $('bot-list').replaceChildren(...state.botNames.map((name) => el('span', { class: 'badge bot-chip' }, name,
+            el('button', {
+                class: 'btn btn-ghost btn-icon',
+                type: 'button',
+                title: '移除',
+                'aria-label': `移除 ${name}`,
+                onclick: () => {
+                    state.botNames = state.botNames.filter((other) => other !== name);
+                    commit();
+                }
+            }, icon('x-lg')))));
+    }
+
+    function renderMonthPreview() {
+        for (const key of TIERS) {
+            const config = state.monthBonus.tiers[key];
+            const target = $(`month-${key}-preview`);
+            if (config.every <= 0 || config.step <= 0 || config.max <= 1) {
+                target.textContent = '不加成';
+                continue;
+            }
+            const samples = [12, 24, 36].map((months) => `${months} 個月 ×${calcMonthMult(config, months)}`);
+            const capMonths = Math.ceil(Math.round((config.max - 1) / config.step * 1e6) / 1e6) * config.every;
+            target.textContent = `${samples.join('、')}，滿 ${count(capMonths)} 個月到上限，最多 ${count(round2(state.mults[key] * config.max))} 票`;
         }
     }
 
-    localStorage.setItem(LS_SESSIONS, JSON.stringify(existing));
-
-    let msg = `成功匯入 ${importedCount} 個場次`;
-    if (skippedCount > 0) msg += `，略過 ${skippedCount} 個重複場次`;
-    toast(msg);
-
-    cancelImport();
-
-    if (!loadSession(state.sessionId)) {
-        const keys = Object.keys(getAllSessions());
-        if (keys.length) loadSession(keys[0]);
-        else initDefaultSession();
+    function renderSettings() {
+        $('recurring-only').checked = state.recurringOnly;
+        for (const key of Object.keys(DEFAULT_MULTS)) $('mult-' + key).value = state.mults[key];
+        $('mult-gift').disabled = state.recurringOnly;
+        $('month-enabled').checked = state.monthBonus.enabled;
+        $('month-fields').disabled = !state.monthBonus.enabled;
+        $('month-basis').value = state.monthBonus.basis;
+        for (const key of TIERS) {
+            for (const field of ['every', 'step', 'max']) $(`month-${key}-${field}`).value = state.monthBonus.tiers[key][field];
+        }
+        renderMonthPreview();
+        renderBots();
+        const has = state.subscribers.length > 0;
+        $('override-empty').hidden = has;
+        $('override-content').hidden = !has;
+        if (has) overrideTable.render();
     }
-    applyState();
-    refreshExportSelect();
-    renderSessions();
-}
 
-function cancelImport() {
-    pendingImportData = null;
-    document.getElementById('import-drop-zone').style.display = 'block';
-    document.getElementById('import-json-preview').style.display = 'none';
-    document.getElementById('drop-zone-sub').textContent = '支援單一場次或全部場次的匯出檔案';
-}
+    function renderPrizes() {
+        $('clear-prizes').hidden = !state.prizes.length;
+        if (!state.prizes.length) {
+            $('prize-list').replaceChildren(emptyState('目前還沒有獎品', '在上面新增後，抽獎時就能選。'));
+            return;
+        }
+        const move = (index, step) => {
+            const [prize] = state.prizes.splice(index, 1);
+            state.prizes.splice(index + step, 0, prize);
+            commit();
+        };
+        const small = (name, label, props) => el('button', { class: 'btn btn-ghost btn-icon btn-sm', type: 'button', title: label, 'aria-label': label, ...props }, icon(name));
+        $('prize-list').replaceChildren(...state.prizes.map((prize, i) => el('div', { class: 'row-item' },
+            el('span', { class: 'row-rank num' }, i + 1),
+            el('div', { class: 'row-text' },
+                el('strong', null, prize.name),
+                el('span', null, `剩 ${prizeRemaining(prize)}／${prize.qty} 份`, prize.desc ? `，${prize.desc}` : '')),
+            el('div', { class: 'btn-row' },
+                small('arrow-up', `${prize.name} 往上移`, { disabled: i === 0, onclick: () => move(i, -1) }),
+                small('arrow-down', `${prize.name} 往下移`, { disabled: i === state.prizes.length - 1, onclick: () => move(i, 1) }),
+                small('trash', `刪除 ${prize.name}`, {
+                    class: 'btn btn-ghost btn-icon btn-sm danger-text',
+                    onclick: () => {
+                        state.prizes.splice(i, 1);
+                        if (selectedPrizeId === prize.id) selectedPrizeId = null;
+                        commit();
+                    }
+                })))));
+    }
 
-function clearAllData() {
-    if (!confirm('確定清除所有場次資料？此操作完全不可復原！')) return;
-    if (!confirm('再次確認：所有場次、訂閱者、抽獎紀錄將全部刪除，確定嗎？')) return;
-    localStorage.removeItem(LS_SESSIONS);
-    localStorage.removeItem(LS_ACTIVE);
-    initDefaultSession();
-    applyState();
-    toast('所有資料已清除');
-}
+    function historyRows() {
+        if (!state.history.length) return [emptyState('目前還沒有中獎紀錄', '抽獎後就會出現在這裡。')];
+        return state.history.map((entry, i) => el('div', { class: 'row-item' },
+            el('span', { class: 'row-rank num' }, i + 1),
+            el('div', { class: 'row-text' },
+                el('strong', null, entry.username),
+                el('span', null, [entry.tier, typeName(entry.subType), `${count(entry.tickets)} 票`, `機率 ${entry.pct}%`].filter(Boolean).join('・'))),
+            el('div', { class: 'row-aside' },
+                entry.prize ? el('span', { class: 'badge badge-accent' }, entry.prize) : null,
+                el('span', { class: 'num' }, entry.time))));
+    }
 
-function startDrawEffect() {
-    if (!getDrawAnimation()) return;
-    const stage = document.getElementById("draw-stage");
-    charge(stage);
-    setTimeout(() => explode(stage), 700);
-}
+    function renderHistory() {
+        for (const id of ['history-list', 'draw-history']) $(id).replaceChildren(...historyRows());
+        for (const id of ['history-count', 'draw-history-count']) $(id).textContent = `${count(state.history.length)} 筆`;
+        for (const button of document.querySelectorAll('[data-clear-history]')) button.hidden = !state.history.length;
+    }
 
-function charge(stage) {
-    for (let i = 0; i < 60; i++) {
-        let c = create(stage);
-        let fromLeft = i % 2 === 0;
-        c.style.bottom = "0px";
-        if (fromLeft) c.style.left = "0px";
-        else c.style.right = "0px";
-        let x = fromLeft ? stage.clientWidth * 0.5 : -stage.clientWidth * 0.5;
-        let y = -stage.clientHeight * 0.5;
-        c.animate([{
-            transform: "translate(0,0) scale(1)"
-        }, {
-            transform: `translate(${x}px, ${y}px) scale(0.3)`
-        }], {
-            duration: 700,
-            easing: "ease-in"
+    function renderDraw() {
+        const pool = state.subscribers.filter((person) => !person.excluded);
+        $('draw-empty').hidden = pool.length > 0;
+        $('draw-content').hidden = !pool.length;
+        $('exclude-winners').checked = state.excludeWinners;
+
+        const prize = selectedPrize();
+        $('prize-label').textContent = prize ? `${prize.name}（剩 ${prizeRemaining(prize)} 份）` : '選擇獎品';
+        $('draw-summary').textContent = `${getDuration()} 秒，動畫${getAnimation() ? '開啟' : '關閉'}`;
+        renderHistory();
+        if (!pool.length) return;
+
+        const winners = winnerNames();
+        const entries = pool
+            .filter((person) => !state.excludeWinners || !winners.has(person.username.toLowerCase()))
+            .map((person) => ({ person, tickets: getTickets(person) }));
+        const total = round2(entries.reduce((sum, entry) => sum + entry.tickets, 0));
+        stats($('draw-stats'), [
+            ['可參加', entries.filter((entry) => entry.tickets > 0).length],
+            ['已排除', state.subscribers.length - pool.length],
+            ['已中獎', winners.size],
+            ['總票數', total]
+        ]);
+
+        const top = entries.filter((entry) => entry.tickets > 0).sort((a, b) => b.tickets - a.tickets).slice(0, 15);
+        $('pool-list').replaceChildren(...(top.length ? top.map(({ person, tickets }) => el('div', { class: 'pool-item' },
+            el('div', { class: 'pool-head' },
+                tierBadge(person.tier),
+                el('span', { class: 'user-name' }, person.username),
+                el('span', { class: 'num' }, `${count(tickets)} 票・${(tickets / total * 100).toFixed(1)}%`)),
+            el('div', { class: 'pool-bar' }, el('div', { style: { width: `${tickets / top[0].tickets * 100}%` } })))) : [emptyState('目前還沒有可以抽的人', '所有人的票數都是 0，或都中過獎了。')]));
+    }
+
+    function renderSessions() {
+        const sessions = readSessions();
+        $('session-list').replaceChildren(...sessionIds(sessions).map((id) => {
+            const session = sessions[id];
+            const name = text(session.name, 100) || '未命名場次';
+            const active = id === state.id;
+            return el('div', { class: 'row-item' },
+                el('div', { class: 'row-text' },
+                    el('strong', null, name),
+                    el('span', null, `${count(list(session.subscribers).length)} 位訂閱者，${count(list(session.history).length)} 筆中獎紀錄`)),
+                el('div', { class: 'btn-row' },
+                    active ? el('span', { class: 'badge badge-accent' }, '目前場次') : el('button', {
+                        class: 'btn btn-sm',
+                        type: 'button',
+                        'aria-label': `切換到 ${name}`,
+                        onclick: () => {
+                            if (!loadSession(id)) return;
+                            commit();
+                            toast(`已切換到「${state.name}」`);
+                        }
+                    }, '切換'),
+                    el('button', { class: 'btn btn-ghost btn-icon btn-sm danger-text', type: 'button', title: '刪除', 'aria-label': `刪除 ${name}`, onclick: () => removeSession(id, name) }, icon('trash'))));
+        }));
+    }
+
+    async function removeSession(id, name) {
+        if (!await confirm({ title: `刪除「${name}」？`, message: '名單、獎品和中獎紀錄會一起刪除，無法復原。', confirmLabel: '刪除', danger: true })) return;
+        const sessions = readSessions();
+        delete sessions[id];
+        if (!writeSessions(sessions)) return;
+        if (state.id === id) {
+            openAnySession();
+            saveSession();
+        }
+        refresh();
+        toast('已刪除場次');
+    }
+
+    function renderTransfer() {
+        const sessions = readSessions();
+        const select = $('export-session');
+        const wanted = Object.hasOwn(sessions, select.value) ? select.value : state.id;
+        select.replaceChildren(...sessionIds(sessions).map((id) => el('option', { value: id }, (text(sessions[id].name, 100) || '未命名場次') + (id === state.id ? '（目前場次）' : ''))));
+        select.value = wanted;
+        renderExportSummary();
+    }
+
+    function renderExportSummary() {
+        const sessions = readSessions();
+        const id = $('export-session').value;
+        if (!Object.hasOwn(sessions, id)) return;
+        const session = sessions[id];
+        const updated = new Date(limit(session.updatedAt, 0, 0, 8.64e15));
+        $('export-summary').textContent = `${count(list(session.subscribers).length)} 位訂閱者、${count(list(session.history).length)} 筆中獎紀錄、${count(list(session.prizes).length)} 項獎品` + (session.updatedAt ? `，${updated.toLocaleString('zh-TW', { hour12: false })} 更新` : '');
+    }
+
+    const RENDERERS = new Map([
+        ['home', () => {}],
+        ['sessions', renderSessions],
+        ['import', renderList],
+        ['settings', renderSettings],
+        ['prizes', renderPrizes],
+        ['draw', renderDraw],
+        ['history', renderHistory],
+        ['transfer', renderTransfer]
+    ]);
+
+    function refresh() {
+        $('session-name').textContent = state.name;
+        RENDERERS.get(currentPage)();
+    }
+
+    function showPage(page) {
+        if (!RENDERERS.has(page)) return;
+        currentPage = page;
+        remember(LS_PAGE, page);
+        for (const section of document.querySelectorAll('[data-page]')) section.hidden = section.dataset.page !== page;
+        for (const tab of document.querySelectorAll('.lottery-nav [data-goto]')) {
+            const active = tab.dataset.goto === page;
+            tab.classList.toggle('active', active);
+            if (active) tab.setAttribute('aria-current', 'page');
+            else tab.removeAttribute('aria-current');
+        }
+        const nav = document.querySelector('.lottery-nav');
+        const active = nav.querySelector('.active');
+        nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+        if (page !== 'transfer') cancelImport();
+        refresh();
+    }
+
+    function parseCsvLine(line) {
+        const cells = [];
+        let cell = '';
+        let quoted = false;
+        for (let i = 0; i < line.length; i++) {
+            const char = line[i];
+            if (char === '"') {
+                if (quoted && line[i + 1] === '"') {
+                    cell += '"';
+                    i++;
+                } else quoted = !quoted;
+            } else if (char === ',' && !quoted) {
+                cells.push(cell.trim());
+                cell = '';
+            } else cell += char;
+        }
+        cells.push(cell.trim());
+        return cells;
+    }
+
+    function parseCsv(raw) {
+        const lines = raw.split(/\r\n|\r|\n/).filter((line) => line.trim());
+        if (lines.length < 2) return { error: '至少要有標題列和一列資料' };
+        if (lines.length > MAX_RECORDS) return { error: `一次最多匯入 ${count(MAX_RECORDS)} 列` };
+        const headers = parseCsvLine(lines[0]).map((header) => header.toLowerCase());
+        const find = (...names) => {
+            for (const name of names) {
+                const index = headers.findIndex((header) => header.includes(name));
+                if (index >= 0) return index;
+            }
+            return -1;
+        };
+        const columns = {
+            username: find('username'),
+            date: find('subscribe date', 'date'),
+            tier: find('current tier', 'tier'),
+            tenure: find('tenure'),
+            streak: find('streak'),
+            subType: find('sub type', 'subtype', 'type'),
+            founder: find('founder')
+        };
+        if (columns.username < 0) return { error: '找不到 Username 欄位，第一列要是標題' };
+        const people = lines.slice(1).map((line) => {
+            const cells = parseCsvLine(line);
+            const person = Object.fromEntries(Object.entries(columns).map(([key, index]) => [key, cells[index] || '']));
+            return normSubscriber({ ...person, subType: person.subType || 'Paid' });
+        }).filter(Boolean);
+        return people.length ? { people } : { error: '沒有找到任何帳號' };
+    }
+
+    function parseBulk(raw, subType) {
+        return raw.split(/\r\n|\r|\n/).map((line) => {
+            const [username, tier, months] = line.split(',').map((part) => part.trim());
+            const tenure = whole(months, 1, 0, 9999);
+            return normSubscriber({ username, date: today(), tier: tier || 'Tier1', tenure, streak: tenure, subType, founder: 'No' });
+        }).filter(Boolean);
+    }
+
+    async function askDuplicate(existing, incoming, rest) {
+        const name = 'duplicate-choice';
+        const option = (value, label, person) => el('label', { class: 'choice' },
+            el('input', { type: 'radio', name, value, checked: value === 'existing' }),
+            el('span', { class: 'choice-text' }, el('strong', null, label), person ? el('span', null, `${person.tier}・${typeName(person.subType)}・累計 ${person.tenure} 個月・連續 ${person.streak} 個月${person.date ? '・' + person.date : ''}`) : null));
+        const all = el('input', { type: 'checkbox' });
+        const body = el('div', { class: 'choice-list' },
+            option('existing', '保留原本的', existing),
+            option('incoming', '換成新的', incoming),
+            option('both', `兩筆都留，新的改名為 ${incoming.username}_new`),
+            rest ? el('label', { class: 'check-row' }, all, `其餘 ${count(rest)} 筆重複也這樣處理`) : null);
+        const ok = await confirm({ title: '帳號重複', message: `「${existing.username}」出現不只一次，要留哪一筆？`, body, confirmLabel: '確定', cancelLabel: '取消匯入' });
+        return ok ? { choice: body.querySelector(`input[name="${name}"]:checked`).value, all: all.checked } : null;
+    }
+
+    async function mergePeople(base, incoming) {
+        const people = [...base];
+        const index = new Map(people.map((person, i) => [person.username.toLowerCase(), i]));
+        const add = (person) => {
+            index.set(person.username.toLowerCase(), people.length);
+            people.push(person);
+        };
+        const suffixes = new Map();
+        const freeName = (name) => {
+            const base = name.slice(0, 180) + '_new';
+            let n = suffixes.get(base) || 1;
+            let username = n > 1 ? base + n : base;
+            while (index.has(username.toLowerCase())) username = base + ++n;
+            suffixes.set(base, n + 1);
+            return username;
+        };
+        const seen = new Set(index.keys());
+        let rest = incoming.filter((person) => seen.size === seen.add(person.username.toLowerCase()).size).length;
+        let forAll = null;
+        for (const person of incoming) {
+            const key = person.username.toLowerCase();
+            if (!index.has(key)) {
+                add(person);
+                continue;
+            }
+            const at = index.get(key);
+            rest--;
+            const answer = forAll || await askDuplicate(people[at], person, rest);
+            if (!answer) return null;
+            if (answer.all) forAll = answer;
+            if (answer.choice === 'incoming') people[at] = person;
+            else if (answer.choice === 'both') add({ ...person, username: freeName(person.username) });
+        }
+        return people;
+    }
+
+    async function importPeople(incoming, append) {
+        if (!append && state.subscribers.length) {
+            const ok = await confirm({ title: '取代目前的名單？', message: `目前名單裡的 ${count(state.subscribers.length)} 人會被換掉，包含自訂票數和排除設定。想保留的話請改用附加。`, confirmLabel: '取代名單', danger: true });
+            if (!ok) return false;
+        }
+        const people = await mergePeople(append ? state.subscribers : [], incoming);
+        if (!people) return false;
+        cancelDraw();
+        state.subscribers = people;
+        listTable.reset();
+        overrideTable.reset();
+        commit();
+        toast(`已匯入，名單共 ${count(people.length)} 人`);
+        return true;
+    }
+
+    async function importCsv(append) {
+        const message = $('csv-message');
+        const { people, error } = parseCsv($('csv-input').value);
+        message.textContent = error || '';
+        if (people) await importPeople(people, append);
+    }
+
+    async function importBulk(append) {
+        const people = parseBulk($('bulk-input').value, $('bulk-type').value);
+        $('bulk-message').textContent = people.length ? '' : '請先輸入帳號';
+        if (people.length) await importPeople(people, append);
+    }
+
+    function addSingle() {
+        const input = $('manual-username');
+        const tenure = whole($('manual-months').value, 1, 0, 999);
+        const person = normSubscriber({ username: input.value, date: today(), tier: $('manual-tier').value, tenure, streak: tenure, subType: $('manual-type').value, founder: 'No' });
+        if (!person) {
+            toast('請輸入帳號', 'warning');
+            input.focus();
+            return;
+        }
+        if (state.subscribers.some((other) => other.username.toLowerCase() === person.username.toLowerCase())) {
+            toast(`「${person.username}」已經在名單裡`, 'warning');
+            return;
+        }
+        state.subscribers.push(person);
+        commit();
+        input.value = '';
+        input.focus();
+        toast(`已新增 ${person.username}`);
+    }
+
+    function getDuration() {
+        return whole(recall(LS_DURATION), 3, 1, 60);
+    }
+
+    function getAnimation() {
+        const saved = recall(LS_ANIMATION);
+        return saved === null ? !reducedMotion.matches : saved === 'on';
+    }
+
+    async function openDrawSettings() {
+        const animation = el('input', { type: 'checkbox', role: 'switch', checked: getAnimation(), onchange: () => remember(LS_ANIMATION, animation.checked ? 'on' : 'off') });
+        const seconds = el('input', { type: 'number', id: 'draw-seconds', class: 'num-input', min: 1, max: 60, value: getDuration(), oninput: () => setSeconds(seconds.value, true) });
+        const presets = [2, 3, 5, 10].map((value) => el('button', { class: 'page-tab', type: 'button', onclick: () => setSeconds(value) }, `${value} 秒`));
+        function setSeconds(value, typing) {
+            const next = whole(value, 3, 1, 60);
+            remember(LS_DURATION, next);
+            if (!typing) seconds.value = next;
+            presets.forEach((preset) => preset.setAttribute('aria-pressed', String(preset.textContent === `${next} 秒`)));
+        }
+        setSeconds(getDuration());
+        await confirm({
+            title: '動畫設定',
+            body: el('div', { class: 'dialog-fields' },
+                el('label', { class: 'switch-row' }, '名字滾動和彩帶', animation),
+                el('div', null,
+                    el('label', { class: 'form-label', for: 'draw-seconds' }, '幾秒後開獎'),
+                    el('div', { class: 'input-row' }, seconds, '秒'),
+                    el('div', { class: 'page-tabs', role: 'group', 'aria-label': '常用秒數' }, presets))),
+            confirmLabel: '完成',
+            cancelLabel: null
         });
-        setTimeout(() => c.remove(), 700);
+        renderDraw();
     }
-}
 
-function explode(stage) {
-    for (let i = 0; i < 180; i++) {
-        let c = create(stage);
-        c.style.left = "50%";
-        c.style.top = "50%";
-        let angle = Math.random() * Math.PI * 2;
-        let speed = Math.random() * 12 + 6;
-        let vx = Math.cos(angle) * speed;
-        let vy = Math.sin(angle) * speed - 8;
-        let x = 0, y = 0;
-        let gravity = 0.5;
-        let rotate = Math.random() * 360;
-        function animate() {
-            vy += gravity;
-            x += vx;
-            y += vy;
-            c.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) rotate(${rotate}deg)`;
-            rotate += 12;
-            if (y > stage.clientHeight / 2 + 50) {
-                c.remove();
+    async function pickPrize() {
+        if (!state.prizes.length) {
+            toast('還沒有獎品，請先到「獎品」新增', 'warning');
+            return;
+        }
+        const option = (value, label, note, disabled) => el('label', { class: 'choice' },
+            el('input', { type: 'radio', name: 'prize-choice', value, disabled, checked: value === (selectedPrizeId || '') }),
+            el('span', { class: 'choice-text' }, el('strong', null, label), note ? el('span', null, note) : null));
+        const body = el('div', { class: 'choice-list' },
+            option('', '不指定獎品', '抽出 1 位'),
+            state.prizes.map((prize) => {
+                const remaining = prizeRemaining(prize);
+                return option(prize.id, prize.name, [remaining ? `剩 ${remaining}／${prize.qty} 份，一次抽出 ${remaining} 位` : '已經送完', prize.desc].filter(Boolean).join('・'), remaining <= 0);
+            }));
+        if (!await confirm({ title: '選擇獎品', body, confirmLabel: '確定' })) return;
+        const picked = body.querySelector('input:checked');
+        selectedPrizeId = picked && picked.value ? picked.value : null;
+        renderDraw();
+    }
+
+    function random() {
+        return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+    }
+
+    function pickWeighted(entries) {
+        const total = entries.reduce((sum, entry) => sum + entry.tickets, 0);
+        let point = random() * total;
+        for (const entry of entries) {
+            point -= entry.tickets;
+            if (point < 0) return entry;
+        }
+        return entries[entries.length - 1];
+    }
+
+    function drawWinners({ entries, amount, unique }) {
+        const winners = [];
+        let left = entries;
+        while (winners.length < amount && left.length) {
+            const picked = pickWeighted(left);
+            winners.push(picked);
+            if (unique) left = left.filter((entry) => entry.person.username.toLowerCase() !== picked.person.username.toLowerCase());
+        }
+        return winners;
+    }
+
+    function shuffle(items) {
+        for (let i = items.length - 1; i > 0; i--) {
+            const j = Math.floor(random() * (i + 1));
+            [items[i], items[j]] = [items[j], items[i]];
+        }
+        return items;
+    }
+
+    function paintIdleStage() {
+        $('draw-stage').replaceChildren(el('p', { class: 'stage-note' }, '按下「開始抽獎」'));
+        $('draw-result').textContent = '';
+    }
+
+    function paintDrawButtons() {
+        $('draw-start').hidden = !!draw;
+        $('draw-stop').hidden = !draw;
+    }
+
+    function startDraw() {
+        if (draw) return;
+        const winners = state.excludeWinners ? winnerNames() : new Set();
+        const entries = state.subscribers
+            .filter((person) => !winners.has(person.username.toLowerCase()))
+            .map((person) => ({ person, tickets: getTickets(person) }))
+            .filter((entry) => entry.tickets > 0);
+        if (!entries.length) {
+            toast('沒有可以抽的人', 'warning');
+            return;
+        }
+        const prize = selectedPrize();
+        const animated = getAnimation();
+        const names = shuffle(entries.map((entry) => entry.person.username));
+        const rolling = el('div', { class: animated ? 'roll-name' : 'stage-note' }, animated ? names[0] : '抽獎進行中…');
+        const endsAt = performance.now() + getDuration() * 1000;
+        let step = 0;
+
+        $('draw-stage').replaceChildren(rolling);
+        $('draw-result').textContent = '';
+        draw = { entries, prize, amount: prize ? Math.max(1, prizeRemaining(prize)) : 1, unique: state.excludeWinners, timer: 0 };
+        const tick = () => {
+            const left = endsAt - performance.now();
+            if (left <= 0) {
+                finishDraw();
                 return;
             }
-            requestAnimationFrame(animate);
-        }
-        animate();
+            $('draw-countdown').textContent = `${Math.ceil(left / 1000)} 秒`;
+            if (animated) rolling.textContent = names[step++ % names.length];
+        };
+        draw.timer = setInterval(tick, 80);
+        tick();
+        paintDrawButtons();
+        $('draw-stop').focus();
     }
-}
 
-function create(stage) {
-    let c = document.createElement("div");
-    c.className = "confetti";
-    c.style.backgroundColor = randomColor();
-    stage.appendChild(c);
-    return c;
-}
+    function cancelDraw() {
+        if (!draw) return;
+        clearInterval(draw.timer);
+        draw = null;
+        paintDrawButtons();
+        paintIdleStage();
+    }
 
-function randomColor() {
-    const colors = ["#ff4757", "#ff6b81", "#ffa502", "#eccc68", "#2ed573", "#1e90ff"];
-    return colors[Math.floor(Math.random() * colors.length)];
-}
+    function finishDraw() {
+        const { entries, prize, timer } = draw;
+        clearInterval(timer);
+        const total = entries.reduce((sum, entry) => sum + entry.tickets, 0);
+        const winners = drawWinners(draw);
+        const focused = document.activeElement === $('draw-stop');
+        draw = null;
+        paintDrawButtons();
+        if (focused) $('draw-start').focus();
 
-init();
+        const chance = ({ tickets }) => (tickets / total * 100).toFixed(2);
+        const first = state.history.length + 1;
+        const time = new Date().toLocaleString();
+        for (const winner of winners) {
+            const { person, tickets } = winner;
+            state.history.push({
+                username: person.username,
+                tier: person.tier,
+                subType: person.subType,
+                founder: person.founder,
+                tickets,
+                pct: chance(winner),
+                prizeId: prize ? prize.id : null,
+                prize: prize ? prize.name : null,
+                time,
+                session: state.name
+            });
+        }
+
+        const prizeBadge = prize ? el('span', { class: 'badge badge-accent' }, prize.name) : null;
+        const stage = $('draw-stage');
+        if (winners.length === 1) {
+            const [winner] = winners;
+            stage.replaceChildren(el('div', { class: 'winner' },
+                el('p', { class: 'stage-note' }, '恭喜中獎'),
+                el('div', { class: 'winner-name' }, winner.person.username),
+                el('div', { class: 'winner-badges' }, personBadges(winner.person), prizeBadge),
+                el('p', { class: 'stage-note' }, `${count(winner.tickets)} 票，中獎機率 ${chance(winner)}%`)));
+        } else {
+            stage.replaceChildren(el('div', { class: 'winner' },
+                el('p', { class: 'stage-note' }, `恭喜這 ${winners.length} 位中獎`),
+                prizeBadge,
+                el('ol', { class: 'winner-list', start: first }, winners.map(({ person }, i) => el('li', null,
+                    el('span', { class: 'row-rank num' }, first + i),
+                    el('span', { class: 'winner-list-name' }, person.username),
+                    el('span', { class: 'winner-badges' }, personBadges(person)))))));
+        }
+        $('draw-result').textContent = `中獎：${winners.map((winner) => winner.person.username).join('、')}`;
+        if (getAnimation()) celebrate(stage);
+
+        const usedUp = prize && !prizeRemaining(prize);
+        if (usedUp && selectedPrizeId === prize.id) selectedPrizeId = null;
+        commit();
+        if (usedUp) toast(`「${prize.name}」已經送完`, 'info');
+    }
+
+    function celebrate(stage) {
+        const colors = ['--accent', '--accent-warm', '--success-fg', '--warning-fg', '--danger-solid'];
+        const pieces = Array.from({ length: 160 }, (_, i) => {
+            const angle = random() * Math.PI * 2;
+            const speed = random() * 700 + 350;
+            const node = el('i', { class: 'confetti', 'aria-hidden': 'true', style: { background: `var(${colors[i % colors.length]})` } });
+            stage.append(node);
+            return { node, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 450, spin: random() * 720 };
+        });
+        const started = performance.now();
+        const frame = (now) => {
+            const t = Math.max(0, now - started) / 1000;
+            if (t > 3 || !stage.contains(pieces[0].node)) {
+                pieces.forEach((piece) => piece.node.remove());
+                return;
+            }
+            for (const { node, vx, vy, spin } of pieces) node.style.transform = `translate(${vx * t}px, ${vy * t + 900 * t * t}px) rotate(${spin * t}deg)`;
+            requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+    }
+
+    async function clearHistory() {
+        if (!await confirm({ title: '清除中獎紀錄？', message: '這個場次的中獎紀錄會全部刪除，獎品數量也會重新計算，無法復原。', confirmLabel: '清除', danger: true })) return;
+        cancelDraw();
+        state.history = [];
+        paintIdleStage();
+        commit();
+        toast('已清除中獎紀錄');
+    }
+
+    function addPrize() {
+        const name = text($('prize-name').value);
+        if (!name) {
+            toast('請輸入獎品名稱', 'warning');
+            $('prize-name').focus();
+            return;
+        }
+        const taken = Object.fromEntries(state.prizes.map((prize) => [prize.id, true]));
+        state.prizes.push({ id: newId('p_', taken), name, desc: text($('prize-desc').value, 500), qty: whole($('prize-qty').value, 1, 1, MAX_QTY) });
+        $('prize-name').value = '';
+        $('prize-desc').value = '';
+        $('prize-qty').value = '1';
+        $('prize-name').focus();
+        commit();
+        toast(`已新增「${name}」`);
+    }
+
+    async function exportJson(payload, filename) {
+        const safeName = filename.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
+        try {
+            if (await saveText(safeName, JSON.stringify(payload, null, 2), { label: 'JSON 檔案', extensions: ['json'] })) toast('已匯出');
+        } catch (e) {
+            toast('匯出失敗，請再試一次', 'error');
+        }
+    }
+
+    function exportSession() {
+        const sessions = readSessions();
+        const id = $('export-session').value;
+        if (!Object.hasOwn(sessions, id)) return undefined;
+        const session = sessions[id];
+        return exportJson({ _type: 'lottery_session_export', _version: 1, exportedAt: new Date().toISOString(), session: { id, ...session } }, `抽獎場次_${text(session.name, 100) || id}_${today()}.json`);
+    }
+
+    function exportAll() {
+        return exportJson({ _type: 'lottery_all_sessions_export', _version: 1, exportedAt: new Date().toISOString(), sessions: readSessions() }, `抽獎全部場次_${today()}.json`);
+    }
+
+    async function readFile(file, extension) {
+        if (!file) return null;
+        if (!file.name.toLowerCase().endsWith(extension)) {
+            toast(`請選 ${extension} 檔案`, 'error');
+            return null;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+            toast('檔案太大', 'error');
+            return null;
+        }
+        return file.text().catch(() => {
+            toast('讀不到這個檔案', 'error');
+            return null;
+        });
+    }
+
+    function readExport(raw) {
+        let data = null;
+        try {
+            data = JSON.parse(raw);
+        } catch (e) {
+            return null;
+        }
+        if (!isObject(data)) return null;
+        const raws = data._type === 'lottery_session_export' ? [data.session] : Object.values(isObject(data.sessions) ? data.sessions : {});
+        const records = raws.reduce((sum, session) => sum + (isObject(session) ? list(session.subscribers).length + list(session.history).length + list(session.prizes).length : 0), 0);
+        if (raws.length > MAX_SESSIONS || records > MAX_RECORDS) return { tooLarge: true };
+        if (data._type === 'lottery_session_export' && isObject(data.session)) return [[text(data.session.id), normSession(data.session, DEFAULT_BOTS)]];
+        if (data._type === 'lottery_all_sessions_export' && isObject(data.sessions)) {
+            return Object.entries(data.sessions).filter(([, session]) => isObject(session)).map(([id, session]) => [id, normSession(session, [])]);
+        }
+        return null;
+    }
+
+    async function loadImport(file) {
+        const raw = await readFile(file, '.json');
+        if (raw === null) return;
+        const sessions = readExport(raw);
+        if (sessions && sessions.tooLarge) {
+            toast(`檔案裡的資料太多，一次最多 ${count(MAX_SESSIONS)} 個場次、${count(MAX_RECORDS)} 筆資料`, 'error');
+            return;
+        }
+        if (!sessions || !sessions.length) {
+            toast('這不是抽獎工具匯出的檔案', 'error');
+            return;
+        }
+        pendingImport = sessions;
+        const names = new Set(Object.values(readSessions()).map((session) => session.name));
+        $('import-file').textContent = file.name;
+        const hidden = sessions.length - PREVIEW_ROWS;
+        $('import-preview').replaceChildren(...sessions.slice(0, PREVIEW_ROWS).map(([, session]) => el('div', { class: 'row-item' },
+            el('div', { class: 'row-text' },
+                el('strong', null, session.name),
+                el('span', null, `${count(session.subscribers.length)} 位訂閱者、${count(session.history.length)} 筆中獎紀錄、${count(session.prizes.length)} 項獎品`)),
+            names.has(session.name) ? el('span', { class: 'badge badge-warning' }, '名稱重複') : el('span', { class: 'badge badge-success' }, '新場次'))),
+            ...(hidden > 0 ? [el('div', { class: 'row-item' }, `還有 ${count(hidden)} 個場次`)] : []));
+        $('import-conflict').hidden = !sessions.some(([, session]) => names.has(session.name));
+        $('import-drop').hidden = true;
+        $('import-review').hidden = false;
+        $('import-confirm').focus();
+    }
+
+    function cancelImport() {
+        pendingImport = null;
+        $('import-drop').hidden = false;
+        $('import-review').hidden = true;
+    }
+
+    function confirmImport() {
+        if (!pendingImport) return;
+        const mode = $('import-mode').value;
+        const sessions = readSessions();
+        // 只跟匯入前就有的場次比對，檔案裡同名的場次才不會互相蓋掉。
+        const before = new Map(Object.entries(sessions).map(([key, session]) => [session.name, key]).reverse());
+        const names = new Set(before.keys());
+        let added = 0;
+        let skipped = 0;
+        for (const [id, session] of pendingImport) {
+            const twin = before.get(session.name);
+            if (twin && mode === 'skip') {
+                skipped++;
+                continue;
+            }
+            const usable = /^[\w-]{1,80}$/.test(id) && id !== '__proto__' && !Object.hasOwn(sessions, id);
+            if (twin && mode === 'overwrite') {
+                sessions[twin] = session;
+                before.delete(session.name);
+            } else {
+                sessions[usable ? id : newId('imported_', sessions)] = names.has(session.name) ? { ...session, name: session.name + '_匯入' } : session;
+                names.add(session.name);
+            }
+            added++;
+        }
+        cancelImport();
+        if (!writeSessions(sessions)) return;
+        if (!loadSession(state.id)) openAnySession();
+        refresh();
+        toast(`已匯入 ${added} 個場次` + (skipped ? `，略過 ${skipped} 個` : ''));
+    }
+
+    async function clearEverything() {
+        const ok = await confirm({ title: '清除所有場次？', message: '所有場次的名單、獎品和中獎紀錄都會刪除，無法復原。請輸入「清除全部」確認。', confirmLabel: '清除全部', danger: true, requireText: '清除全部' });
+        if (!ok) return;
+        localStorage.removeItem(LS_SESSIONS);
+        localStorage.removeItem(LS_ACTIVE);
+        openNewSession('預設場次');
+        refresh();
+        toast('已清除所有場次');
+    }
+
+    function onSubmit(id, handler) {
+        $(id).addEventListener('submit', (e) => {
+            e.preventDefault();
+            handler();
+        });
+    }
+
+    function onClick(id, handler) {
+        $(id).addEventListener('click', handler);
+    }
+
+    function onChange(id, handler) {
+        $(id).addEventListener('change', (e) => {
+            handler(e.target);
+            commit();
+        });
+    }
+
+    for (const link of document.querySelectorAll('[data-goto]')) {
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            showPage(link.dataset.goto);
+        });
+    }
+
+    for (const tab of document.querySelectorAll('[data-import-tab]')) {
+        tab.addEventListener('click', () => {
+            for (const other of document.querySelectorAll('[data-import-tab]')) other.setAttribute('aria-pressed', String(other === tab));
+            for (const panel of document.querySelectorAll('[data-import-panel]')) panel.hidden = panel.dataset.importPanel !== tab.dataset.importTab;
+        });
+    }
+
+    onSubmit('session-form', () => {
+        const name = text($('new-session').value, 100);
+        if (!name) {
+            toast('請輸入場次名稱', 'warning');
+            return;
+        }
+        openNewSession(name);
+        $('new-session').value = '';
+        refresh();
+        toast(`已建立「${name}」`);
+    });
+
+    onClick('csv-pick', async () => {
+        const file = await pickFile('.csv,text/csv');
+        const raw = await readFile(file, '.csv');
+        if (raw === null) return;
+        $('csv-input').value = raw;
+        $('csv-file').textContent = file.name;
+        $('csv-message').textContent = '';
+    });
+    onClick('csv-replace', () => importCsv(false));
+    onClick('csv-append', () => importCsv(true));
+    onSubmit('manual-form', addSingle);
+    onClick('bulk-replace', () => importBulk(false));
+    onClick('bulk-append', () => importBulk(true));
+    onClick('clear-list', async () => {
+        if (!await confirm({ title: '清空名單？', message: `名單裡的 ${count(state.subscribers.length)} 人會全部刪除，無法復原。`, confirmLabel: '清空', danger: true })) return;
+        cancelDraw();
+        state.subscribers = [];
+        commit();
+        toast('已清空名單');
+    });
+
+    onChange('recurring-only', (input) => {
+        state.recurringOnly = input.checked;
+    });
+    for (const [key, [fallback, min, max]] of Object.entries(MULT_LIMITS)) {
+        const parse = TIERS.includes(key) ? whole : limit;
+        onChange('mult-' + key, (input) => {
+            state.mults[key] = parse(input.value, fallback, min, max);
+        });
+    }
+    onChange('month-enabled', (input) => {
+        state.monthBonus.enabled = input.checked;
+    });
+    onChange('month-basis', (input) => {
+        state.monthBonus.basis = input.value === 'streak' ? 'streak' : 'tenure';
+    });
+    for (const key of TIERS) {
+        const config = () => state.monthBonus.tiers[key];
+        onChange(`month-${key}-every`, (input) => {
+            config().every = whole(input.value, 1, 1, 120);
+        });
+        onChange(`month-${key}-step`, (input) => {
+            config().step = round2(limit(input.value, 0, 0, 99));
+        });
+        onChange(`month-${key}-max`, (input) => {
+            config().max = round2(limit(input.value, 1, 1, 99));
+        });
+    }
+    onSubmit('bot-form', () => {
+        const input = $('bot-name');
+        const name = text(input.value).toLowerCase();
+        if (!name) return;
+        if (state.botNames.includes(name)) {
+            toast(`「${name}」已經在清單裡`, 'warning');
+            return;
+        }
+        state.botNames.push(name);
+        input.value = '';
+        commit();
+    });
+
+    onSubmit('prize-form', addPrize);
+    onClick('clear-prizes', async () => {
+        if (!await confirm({ title: '清除所有獎品？', message: '中獎紀錄會留著。', confirmLabel: '清除', danger: true })) return;
+        state.prizes = [];
+        selectedPrizeId = null;
+        commit();
+        toast('已清除獎品');
+    });
+
+    onClick('draw-start', startDraw);
+    onClick('draw-stop', () => draw && finishDraw());
+    onClick('prize-pick', pickPrize);
+    onClick('draw-settings', openDrawSettings);
+    onChange('exclude-winners', (input) => {
+        state.excludeWinners = input.checked;
+    });
+    for (const button of document.querySelectorAll('[data-clear-history]')) button.addEventListener('click', clearHistory);
+
+    $('export-session').addEventListener('change', renderExportSummary);
+    onClick('export-one', exportSession);
+    onClick('export-all', exportAll);
+    onClick('import-drop', async () => loadImport(await pickFile()));
+    onClick('import-confirm', confirmImport);
+    onClick('import-cancel', cancelImport);
+    onClick('clear-everything', clearEverything);
+
+    const drop = $('import-drop');
+    window.addEventListener('dragover', (e) => {
+        if (![...e.dataTransfer.types].includes('Files')) return;
+        e.preventDefault();
+        drop.classList.toggle('is-over', drop.contains(e.target));
+    });
+    window.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+    window.addEventListener('drop', (e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        drop.classList.remove('is-over');
+        if (drop.contains(e.target)) loadImport(e.dataTransfer.files[0]);
+    });
+
+    if (!loadSession(recall(LS_ACTIVE))) openAnySession();
+    paintDrawButtons();
+    showPage(RENDERERS.has(recall(LS_PAGE)) ? recall(LS_PAGE) : 'home');
+})();

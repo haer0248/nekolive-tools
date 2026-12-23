@@ -20,16 +20,16 @@ https://tools.nekolive.net/superchat-card
 | 寬度 | 自動（依內容長度，可設上限）或固定寬度，最窄 200px |
 
 另外還有頭像（內建／上傳／不顯示）、顯示名稱、顯示金額、圓角、文字描邊，  
-進階區有輸出倍率（1x～4x）、圖片背景、四周留白。
+還有輸出倍率（1x～4x）、圖片背景、四周留白。
 
 ## 兩種樣式
 
-- **分區式**：上下分成兩區，標題底色與留言底色不同；名稱在上、金額在下；圓角預設 4px。
-- **單色式**：整張卡片同一個底色，名稱與金額並排；圓角預設 12px。
+- **樣式一（分區式）**：上下分成兩區，標題底色與留言底色不同；名稱在上、金額在下；圓角預設 4px。
+- **樣式二（單色式）**：整張卡片同一個底色，名稱與金額並排；圓角預設 12px。
 
 ## 色階
 
-用 YouTube 超級留言的原始配色，深色是標題底、淺色是留言底：
+預設用 YouTube 超級留言的原始配色，也可以改用 Nekolive 的 9 階漸層色。YouTube 配色裡深色是標題底、淺色是留言底：
 
 | 色階 | 標題底 | 留言底 | 文字 | 台幣 | 美金 | 日圓 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -45,13 +45,18 @@ https://tools.nekolive.net/superchat-card
 
 ## 想自己改
 
-整個工具就一支 `index.html`，下載後直接編輯就好，沒有任何外部相依。
+頁面在 `superchat-card/index.html`，程式和樣式在 `static/superchar-card/` 的 `app.js`、`style.css`。頁面讀的是 `.min` 檔，改完要重新壓縮：
 
-- **改色階或門檻**：找 `TIERS`。每一階的 `min` 是各幣別的下限，`head` 是標題底、`body` 是留言底、`text` 是文字色。加一階就會自動出現在「指定色階」清單裡，自動判斷也會跟著算。
-- **加一種幣別**：在每一階的 `min` 補上新的 key，`BASE_LABEL` 加對應符號，再到 `#fBase` 這個 `<select>` 加一個 `<option>`。
-- **改版面尺寸**：找 `M`，裡面是頭像大小、內外距、最小高度那些數字。
+```bash
+npx terser static/superchar-card/app.js -c -m -o static/superchar-card/app.min.js
+npx clean-css-cli static/superchar-card/style.css -o static/superchar-card/style.min.css
+```
+
+- **改色階或門檻**：找 `YOUTUBE_TIERS`、`PLATFORM_TIERS`。每一階的 `min` 是各幣別的下限，`head` 是標題底、`body` 是留言底、`text` 是文字色。加一階就會自動出現在「指定色階」裡。
+- **加一種幣別**：在每一階的 `min` 補上新的 key，`BASE_LABEL` 加對應符號、`CHOICES.base` 加上 key，再到 `#fBase` 加一個 `<option>`。
+- **改版面尺寸**：找 `M`，裡面是頭像大小、內外距、最小高度。
 - **改行高**：找 `LH`（預設 1.4）。
-- **改預設值**：找 `DEFAULTS`。設定存在 localStorage 的 `nekolive-superchat-card-v2`，改壞了清掉這個 key 就會回到預設。
+- **改預設值**：找 `DEFAULTS`。設定存在 localStorage 的 `nekolive-superchat-card`，改壞了清掉這個 key 就會回到預設。
 
 ## 授權
 
