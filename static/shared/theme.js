@@ -28,9 +28,49 @@
     return media && media.matches ? "light" : "dark";
   }
 
+  var tap = null;
+  document.addEventListener(
+    "pointerdown",
+    function (e) {
+      tap = { x: e.clientX, y: e.clientY, at: Date.now() };
+    },
+    true,
+  );
+
+  // 剛按過的話，新的顏色從按的地方擴散開來。
+  function paint(theme) {
+    var from = tap && Date.now() - tap.at < 1500 ? tap : null;
+    var change = function () {
+      root.setAttribute("data-theme", theme);
+    };
+    var still = global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!from || still || document.hidden || !document.startViewTransition || root.getAttribute("data-theme") === theme) {
+      change();
+      return;
+    }
+    tap = null;
+    var radius = Math.hypot(Math.max(from.x, innerWidth - from.x), Math.max(from.y, innerHeight - from.y));
+    var at = "px at " + from.x + "px " + from.y + "px)";
+    root.classList.add("nk-theme-vt");
+    var transition = document.startViewTransition(change);
+    transition.ready.then(
+      function () {
+        root.animate(
+          { clipPath: ["circle(0" + at, "circle(" + radius + at] },
+          { duration: 520, easing: "cubic-bezier(.3, .7, .2, 1)", pseudoElement: "::view-transition-new(root)" },
+        );
+      },
+      function () {},
+    );
+    var done = function () {
+      root.classList.remove("nk-theme-vt");
+    };
+    transition.finished.then(done, done);
+  }
+
   function apply() {
     var choice = readChoice();
-    root.setAttribute("data-theme", resolve(choice));
+    paint(resolve(choice));
     listeners.forEach(function (fn) {
       fn(choice);
     });
@@ -41,7 +81,7 @@
       if (choice === "light" || choice === "dark") localStorage.setItem(KEY, choice);
       else localStorage.removeItem(KEY);
     } catch (e) {
-      root.setAttribute("data-theme", resolve(choice));
+      paint(resolve(choice));
       return;
     }
     apply();

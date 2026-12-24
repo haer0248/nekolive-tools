@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    const { toast, confirm, saveBlob } = window.NekoUI;
+    const { toast, confirm, saveBlob, celebrate, copied } = window.NekoUI;
     const STORAGE_KEY = 'nekolive-superchat-card';
     const FONT = '"Noto Sans TC", "Microsoft JhengHei", sans-serif';
     const LH = 1.4;
@@ -658,20 +658,23 @@
     async function busy(button, task, failed) {
         button.disabled = true;
         try {
-            await task();
+            await task(button);
         } catch (e) {
             toast(failed, 'error');
         }
         button.disabled = false;
     }
 
-    el('btnDownload').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    el('btnDownload').addEventListener('click', (e) => busy(e.currentTarget, async (button) => {
         const name = fileName();
-        if (await saveBlob(name, await makeImage())) toast('已下載 ' + name);
+        if (!await saveBlob(name, await makeImage())) return;
+        celebrate(button);
+        toast('已下載 ' + name);
     }, '圖片產生失敗，請把倍率或尺寸調小再試一次'));
 
-    el('btnCopy').addEventListener('click', (e) => busy(e.currentTarget, async () => {
+    el('btnCopy').addEventListener('click', (e) => busy(e.currentTarget, async (button) => {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': await makeImage() })]);
+        copied(button);
         toast('已複製圖片');
     }, '這個瀏覽器不能複製圖片，請改用下載'));
 

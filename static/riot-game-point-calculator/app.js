@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    const { el, emptyState } = window.NekoUI;
+    const { el, emptyState, rollCount } = window.NekoUI;
     const MAX_TARGET = 1000000;
     const GAMES = [
         {
@@ -78,8 +78,8 @@
             const left = result.purchases.filter((_, i) => !bought.has(i));
             const coins = left.reduce((sum, p) => sum + p.coins, 0);
             const nt = left.reduce((sum, p) => sum + p.nt, 0);
-            coinsLeft.textContent = fmt(coins);
-            ntLeft.textContent = fmt(nt);
+            rollCount(coinsLeft, fmt(coins));
+            rollCount(ntLeft, fmt(nt));
             if (!left.length) {
                 summary.replaceChildren('全部已購買完成');
                 return;

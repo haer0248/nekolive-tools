@@ -1,7 +1,7 @@
 (function (global) {
     'use strict';
 
-    const { el, icon, toast } = global.NekoUI;
+    const { el, icon, toast, leave, shake } = global.NekoUI;
     let seq = 0;
     const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -127,6 +127,7 @@
             node.addEventListener('change', () => {
                 const value = Number.isFinite(node.valueAsNumber) ? node.valueAsNumber : parseFloat(this.values[key]);
                 const next = clamp(Number.isFinite(value) ? value : parseFloat(this.defaults[key]), min, max);
+                if (next !== node.valueAsNumber) shake(node);
                 node.value = next;
                 this.set(key, next);
             });
@@ -239,23 +240,25 @@
             const box = el('div');
             const toList = (values) => (Array.isArray(values[key]) ? values[key] : String(values[key] || '').split(separator));
             const commit = (list) => this.set(key, Array.isArray(this.defaults[key]) ? list : list.join(separator));
-            const inputs = () => [...box.querySelectorAll('input')];
+            const lines = () => [...box.querySelectorAll('.list-row:not(.nk-leaving)')];
+            const inputs = () => lines().map((line) => line.querySelector('input'));
             const row = (value) => {
                 const node = el('input', { type: 'text', class: 'form-input', placeholder: options.placeholder || '輸入文字', maxlength: 2000, value });
                 node.addEventListener('input', () => commit(inputs().map((n) => n.value)));
                 const remove = el('button', { type: 'button', class: 'btn btn-icon btn-ghost danger-text', title: '刪除這一行' }, icon('trash'));
-                remove.addEventListener('click', () => {
-                    const index = inputs().indexOf(node);
-                    commit(inputs().map((n) => n.value).filter((_, i) => i !== index));
-                });
-                return el('div', { class: 'list-row' }, node, remove);
+                const line = el('div', { class: 'list-row' }, node, remove);
+                remove.addEventListener('click', () => leave(line, () => {
+                    line.remove();
+                    commit(inputs().map((n) => n.value));
+                }));
+                return line;
             };
             this.bind((values) => {
                 const list = toList(values);
                 const current = inputs();
                 if (current.length !== list.length) box.replaceChildren(...list.map(row));
                 else list.forEach((value, i) => { if (current[i].value !== value) current[i].value = value; });
-                [...box.children].forEach((r, i) => {
+                lines().forEach((r, i) => {
                     r.querySelector('input').setAttribute('aria-label', `第 ${i + 1} 行`);
                     r.querySelector('button').setAttribute('aria-label', `刪除第 ${i + 1} 行`);
                     r.querySelector('button').disabled = list.length <= 1;

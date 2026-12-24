@@ -98,6 +98,10 @@ body > .nk:not(dialog) {
     margin-top: 10px;
 }
 
+.nk .stage + .btn-row {
+    margin-top: 12px;
+}
+
 .nk main ol {
     display: grid;
     gap: 6px;

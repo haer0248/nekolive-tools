@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    const { el, icon, emptyState, toast, confirm, saveText, pickFile } = window.NekoUI;
+    const { el, icon, emptyState, toast, confirm, saveText, pickFile, celebrate, leave, confetti, flip, reveal, rollCount, shake, slidePill } = window.NekoUI;
     const $ = (id) => document.getElementById(id);
 
     const LS_SESSIONS = 'lottery_sessions';
@@ -218,6 +218,14 @@
         refresh();
     }
 
+    // 資料先存好，畫面上的那一列收起來之後再重畫。
+    function commitRemoval(row) {
+        leave(row, () => {
+            saveSession();
+            refresh();
+        });
+    }
+
     function isFounder(person) {
         return ['true', 'yes', '1'].includes(person.founder.toLowerCase());
     }
@@ -280,7 +288,8 @@
     }
 
     function stats(target, items) {
-        target.replaceChildren(...items.map(([label, value]) => el('div', null, el('div', { class: 'stat-label' }, label), el('div', { class: 'stat-value num' }, typeof value === 'number' ? count(value) : value))));
+        if (!target.children.length) target.append(...items.map(([label]) => el('div', null, el('div', { class: 'stat-label' }, label), el('div', { class: 'stat-value num' }))));
+        items.forEach(([, value], i) => rollCount(target.children[i].lastChild, count(value)));
     }
 
     function pagedTable(prefix, row) {
@@ -339,6 +348,11 @@
         };
     }
 
+    // 打的數字超出範圍，被改掉的時候搖一下。
+    function shakeIfChanged(input, value) {
+        if (input.value.trim() !== '' && Number(input.value) !== Number(value)) shake(input);
+    }
+
     function ticketInput(person, onDone) {
         return el('input', {
             type: 'number',
@@ -352,6 +366,7 @@
             onchange: (e) => {
                 if (e.target.value.trim() === '') delete person.customMult;
                 else person.customMult = whole(e.target.value, 0, 0, 9999);
+                shakeIfChanged(e.target, person.customMult);
                 e.target.value = person.customMult === undefined ? '' : person.customMult;
                 saveSession();
                 onDone();
@@ -398,7 +413,7 @@
             el('td', null, isFounder(person) ? '是' : '-'),
             el('td', { class: 'num' }, bonus > 1 ? '×' + bonus : '-'),
             el('td', null, ticketInput(person, () => {
-                total.textContent = count(getTickets(person));
+                rollCount(total, count(getTickets(person)));
             })),
             total,
             el('td', { class: 'text-right' }, excludeButton(person, overrideRow)));
@@ -438,9 +453,9 @@
                 type: 'button',
                 title: '移除',
                 'aria-label': `移除 ${name}`,
-                onclick: () => {
+                onclick: (e) => {
                     state.botNames = state.botNames.filter((other) => other !== name);
-                    commit();
+                    commitRemoval(e.currentTarget.closest('.bot-chip'));
                 }
             }, icon('x-lg')))));
     }
@@ -483,26 +498,28 @@
             $('prize-list').replaceChildren(emptyState('目前還沒有獎品', '在上面新增後，抽獎時就能選。'));
             return;
         }
-        const move = (index, step) => {
-            const [prize] = state.prizes.splice(index, 1);
+        const move = (prize, step) => {
+            const index = state.prizes.indexOf(prize);
+            if (index < 0) return;
+            state.prizes.splice(index, 1);
             state.prizes.splice(index + step, 0, prize);
-            commit();
+            flip($('prize-list'), commit);
         };
         const small = (name, label, props) => el('button', { class: 'btn btn-ghost btn-icon btn-sm', type: 'button', title: label, 'aria-label': label, ...props }, icon(name));
-        $('prize-list').replaceChildren(...state.prizes.map((prize, i) => el('div', { class: 'row-item' },
+        $('prize-list').replaceChildren(...state.prizes.map((prize, i) => el('div', { class: 'row-item', 'data-key': prize.id },
             el('span', { class: 'row-rank num' }, i + 1),
             el('div', { class: 'row-text' },
                 el('strong', null, prize.name),
                 el('span', null, `剩 ${prizeRemaining(prize)}／${prize.qty} 份`, prize.desc ? `，${prize.desc}` : '')),
             el('div', { class: 'btn-row' },
-                small('arrow-up', `${prize.name} 往上移`, { disabled: i === 0, onclick: () => move(i, -1) }),
-                small('arrow-down', `${prize.name} 往下移`, { disabled: i === state.prizes.length - 1, onclick: () => move(i, 1) }),
+                small('arrow-up', `${prize.name} 往上移`, { disabled: i === 0, onclick: () => move(prize, -1) }),
+                small('arrow-down', `${prize.name} 往下移`, { disabled: i === state.prizes.length - 1, onclick: () => move(prize, 1) }),
                 small('trash', `刪除 ${prize.name}`, {
                     class: 'btn btn-ghost btn-icon btn-sm danger-text',
-                    onclick: () => {
-                        state.prizes.splice(i, 1);
+                    onclick: (e) => {
+                        state.prizes = state.prizes.filter((other) => other !== prize);
                         if (selectedPrizeId === prize.id) selectedPrizeId = null;
-                        commit();
+                        commitRemoval(e.currentTarget.closest('.row-item'));
                     }
                 })))));
     }
@@ -579,11 +596,11 @@
                             toast(`已切換到「${state.name}」`);
                         }
                     }, '切換'),
-                    el('button', { class: 'btn btn-ghost btn-icon btn-sm danger-text', type: 'button', title: '刪除', 'aria-label': `刪除 ${name}`, onclick: () => removeSession(id, name) }, icon('trash'))));
+                    el('button', { class: 'btn btn-ghost btn-icon btn-sm danger-text', type: 'button', title: '刪除', 'aria-label': `刪除 ${name}`, onclick: (e) => removeSession(id, name, e.currentTarget.closest('.row-item')) }, icon('trash'))));
         }));
     }
 
-    async function removeSession(id, name) {
+    async function removeSession(id, name, row) {
         if (!await confirm({ title: `刪除「${name}」？`, message: '名單、獎品和中獎紀錄會一起刪除，無法復原。', confirmLabel: '刪除', danger: true })) return;
         const sessions = readSessions();
         delete sessions[id];
@@ -592,8 +609,8 @@
             openAnySession();
             saveSession();
         }
-        refresh();
         toast('已刪除場次');
+        leave(row, refresh);
     }
 
     function renderTransfer() {
@@ -632,18 +649,24 @@
 
     function showPage(page) {
         if (!RENDERERS.has(page)) return;
+        const moved = page !== currentPage;
         currentPage = page;
         remember(LS_PAGE, page);
-        for (const section of document.querySelectorAll('[data-page]')) section.hidden = section.dataset.page !== page;
+        for (const section of document.querySelectorAll('[data-page]')) {
+            section.hidden = section.dataset.page !== page;
+            if (moved && !section.hidden) reveal(section);
+        }
+        const nav = document.querySelector('.lottery-nav');
+        const before = nav.querySelector('.active')?.getBoundingClientRect();
         for (const tab of document.querySelectorAll('.lottery-nav [data-goto]')) {
             const active = tab.dataset.goto === page;
             tab.classList.toggle('active', active);
             if (active) tab.setAttribute('aria-current', 'page');
             else tab.removeAttribute('aria-current');
         }
-        const nav = document.querySelector('.lottery-nav');
         const active = nav.querySelector('.active');
         nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+        if (moved) slidePill(nav, before, active);
         if (page !== 'transfer') cancelImport();
         refresh();
     }
@@ -773,36 +796,41 @@
         return true;
     }
 
-    async function importCsv(append) {
+    async function importCsv(append, button) {
         const message = $('csv-message');
         const { people, error } = parseCsv($('csv-input').value);
         message.textContent = error || '';
-        if (people) await importPeople(people, append);
+        if (error) shake($('csv-input'));
+        else if (await importPeople(people, append)) celebrate(button);
     }
 
-    async function importBulk(append) {
+    async function importBulk(append, button) {
         const people = parseBulk($('bulk-input').value, $('bulk-type').value);
         $('bulk-message').textContent = people.length ? '' : '請先輸入帳號';
-        if (people.length) await importPeople(people, append);
+        if (!people.length) shake($('bulk-input'));
+        else if (await importPeople(people, append)) celebrate(button);
     }
 
-    function addSingle() {
+    function addSingle(button) {
         const input = $('manual-username');
         const tenure = whole($('manual-months').value, 1, 0, 999);
         const person = normSubscriber({ username: input.value, date: today(), tier: $('manual-tier').value, tenure, streak: tenure, subType: $('manual-type').value, founder: 'No' });
         if (!person) {
             toast('請輸入帳號', 'warning');
+            shake(input);
             input.focus();
             return;
         }
         if (state.subscribers.some((other) => other.username.toLowerCase() === person.username.toLowerCase())) {
             toast(`「${person.username}」已經在名單裡`, 'warning');
+            shake(input);
             return;
         }
         state.subscribers.push(person);
         commit();
         input.value = '';
         input.focus();
+        celebrate(button);
         toast(`已新增 ${person.username}`);
     }
 
@@ -843,6 +871,7 @@
     async function pickPrize() {
         if (!state.prizes.length) {
             toast('還沒有獎品，請先到「獎品」新增', 'warning');
+            shake($('prize-pick'));
             return;
         }
         const option = (value, label, note, disabled) => el('label', { class: 'choice' },
@@ -912,6 +941,7 @@
             .filter((entry) => entry.tickets > 0);
         if (!entries.length) {
             toast('沒有可以抽的人', 'warning');
+            shake($('draw-stage'));
             return;
         }
         const prize = selectedPrize();
@@ -923,7 +953,7 @@
 
         $('draw-stage').replaceChildren(rolling);
         $('draw-result').textContent = '';
-        draw = { entries, prize, amount: prize ? Math.max(1, prizeRemaining(prize)) : 1, unique: state.excludeWinners, timer: 0 };
+        draw = { entries, prize, amount: prize ? Math.max(1, prizeRemaining(prize)) : 1, unique: state.excludeWinners, timer: 0, startedAt: performance.now() };
         const tick = () => {
             const left = endsAt - performance.now();
             if (left <= 0) {
@@ -995,7 +1025,7 @@
                     el('span', { class: 'winner-badges' }, personBadges(person)))))));
         }
         $('draw-result').textContent = `中獎：${winners.map((winner) => winner.person.username).join('、')}`;
-        if (getAnimation()) celebrate(stage);
+        if (getAnimation()) dropConfetti(stage);
 
         const usedUp = prize && !prizeRemaining(prize);
         if (usedUp && selectedPrizeId === prize.id) selectedPrizeId = null;
@@ -1003,14 +1033,14 @@
         if (usedUp) toast(`「${prize.name}」已經送完`, 'info');
     }
 
-    function celebrate(stage) {
+    function dropConfetti(stage) {
         const colors = ['--accent', '--accent-warm', '--success-fg', '--warning-fg', '--danger-solid'];
         const pieces = Array.from({ length: 160 }, (_, i) => {
             const angle = random() * Math.PI * 2;
             const speed = random() * 700 + 350;
             const node = el('i', { class: 'confetti', 'aria-hidden': 'true', style: { background: `var(${colors[i % colors.length]})` } });
             stage.append(node);
-            return { node, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 450, spin: random() * 720 };
+            return { node, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 450 };
         });
         const started = performance.now();
         const frame = (now) => {
@@ -1019,7 +1049,7 @@
                 pieces.forEach((piece) => piece.node.remove());
                 return;
             }
-            for (const { node, vx, vy, spin } of pieces) node.style.transform = `translate(${vx * t}px, ${vy * t + 900 * t * t}px) rotate(${spin * t}deg)`;
+            for (const { node, vx, vy } of pieces) node.style.transform = `translate(${vx * t}px, ${vy * t + 900 * t * t}px)`;
             requestAnimationFrame(frame);
         };
         requestAnimationFrame(frame);
@@ -1034,10 +1064,11 @@
         toast('已清除中獎紀錄');
     }
 
-    function addPrize() {
+    function addPrize(button) {
         const name = text($('prize-name').value);
         if (!name) {
             toast('請輸入獎品名稱', 'warning');
+            shake($('prize-name'));
             $('prize-name').focus();
             return;
         }
@@ -1048,6 +1079,7 @@
         $('prize-qty').value = '1';
         $('prize-name').focus();
         commit();
+        celebrate(button);
         toast(`已新增「${name}」`);
     }
 
@@ -1169,6 +1201,7 @@
         if (!writeSessions(sessions)) return;
         if (!loadSession(state.id)) openAnySession();
         refresh();
+        if (added) confetti($('import-drop'));
         toast(`已匯入 ${added} 個場次` + (skipped ? `，略過 ${skipped} 個` : ''));
     }
 
@@ -1185,7 +1218,7 @@
     function onSubmit(id, handler) {
         $(id).addEventListener('submit', (e) => {
             e.preventDefault();
-            handler();
+            handler(e.submitter);
         });
     }
 
@@ -1195,8 +1228,10 @@
 
     function onChange(id, handler) {
         $(id).addEventListener('change', (e) => {
+            const typed = e.target.type === 'number' ? e.target.value.trim() : '';
             handler(e.target);
             commit();
+            if (typed && Number(typed) !== Number(e.target.value)) shake(e.target);
         });
     }
 
@@ -1214,15 +1249,17 @@
         });
     }
 
-    onSubmit('session-form', () => {
+    onSubmit('session-form', (button) => {
         const name = text($('new-session').value, 100);
         if (!name) {
             toast('請輸入場次名稱', 'warning');
+            shake($('new-session'));
             return;
         }
         openNewSession(name);
         $('new-session').value = '';
         refresh();
+        celebrate(button);
         toast(`已建立「${name}」`);
     });
 
@@ -1234,11 +1271,11 @@
         $('csv-file').textContent = file.name;
         $('csv-message').textContent = '';
     });
-    onClick('csv-replace', () => importCsv(false));
-    onClick('csv-append', () => importCsv(true));
+    onClick('csv-replace', (e) => importCsv(false, e.currentTarget));
+    onClick('csv-append', (e) => importCsv(true, e.currentTarget));
     onSubmit('manual-form', addSingle);
-    onClick('bulk-replace', () => importBulk(false));
-    onClick('bulk-append', () => importBulk(true));
+    onClick('bulk-replace', (e) => importBulk(false, e.currentTarget));
+    onClick('bulk-append', (e) => importBulk(true, e.currentTarget));
     onClick('clear-list', async () => {
         if (!await confirm({ title: '清空名單？', message: `名單裡的 ${count(state.subscribers.length)} 人會全部刪除，無法復原。`, confirmLabel: '清空', danger: true })) return;
         cancelDraw();
@@ -1274,17 +1311,23 @@
             config().max = round2(limit(input.value, 1, 1, 99));
         });
     }
-    onSubmit('bot-form', () => {
+    onSubmit('bot-form', (button) => {
         const input = $('bot-name');
         const name = text(input.value).toLowerCase();
-        if (!name) return;
+        if (!name) {
+            shake(input);
+            input.focus();
+            return;
+        }
         if (state.botNames.includes(name)) {
+            shake(input);
             toast(`「${name}」已經在清單裡`, 'warning');
             return;
         }
         state.botNames.push(name);
         input.value = '';
         commit();
+        celebrate(button);
     });
 
     onSubmit('prize-form', addPrize);
@@ -1297,7 +1340,9 @@
     });
 
     onClick('draw-start', startDraw);
-    onClick('draw-stop', () => draw && finishDraw());
+    // 兩顆按鈕在同一個位置：連按兩下、按住 Enter 都不能馬上開獎。
+    onClick('draw-stop', () => draw && performance.now() - draw.startedAt > 500 && finishDraw());
+    for (const id of ['draw-start', 'draw-stop']) $(id).addEventListener('keydown', (e) => e.repeat && e.preventDefault());
     onClick('prize-pick', pickPrize);
     onClick('draw-settings', openDrawSettings);
     onChange('exclude-winners', (input) => {

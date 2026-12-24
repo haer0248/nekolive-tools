@@ -123,7 +123,7 @@
     }
 
     function startSettings(options) {
-        const { el, icon, toast, confirm, copy, emptyState, saveText, pickFile } = global.NekoUI;
+        const { el, icon, toast, confirm, copy, emptyState, saveText, pickFile, bump, celebrate, shake, slidePill } = global.NekoUI;
         const store = global.NekoStore;
         const main = document.querySelector('.nk main');
         const outputPage = options.outputPage || location.pathname;
@@ -133,7 +133,9 @@
         let pairCode = store.ensurePairCode();
         let outputs = { items: [{ id: '1', label: '輸出 1' }], nextId: 2 };
         let outputsSync = null;
+        let outputsReady = null;
         let current = '1';
+        let shownOutput = '1';
         let sync = null;
         let dirty = false;
         let remoteChanged = false;
@@ -189,19 +191,28 @@
             else if (state === 'online' && outputCount === null) [text, tone] = ['雲端同步中', 'badge-success'];
             else if (state === 'online') [text, tone] = outputCount > 0 ? ['已加入 OBS', 'badge-success'] : ['尚未加入 OBS', ''];
             statusBadge.className = 'badge ' + tone;
+            const changed = statusBadge.textContent && statusBadge.textContent !== text;
             statusBadge.replaceChildren(el('span', { class: 'dot' }), text);
+            if (changed) bump(statusBadge);
             reloadButton.disabled = !(state === 'online' && outputCount > 0);
         }
 
         function paintSwitcher() {
             const selected = outputs.items.find((o) => o.id === current) || outputs.items[0];
             const small = (name, label, onclick, extra) => el('button', { class: 'btn btn-ghost btn-icon btn-sm ' + (extra || ''), type: 'button', title: label, 'aria-label': label, onclick }, icon(name));
+            const active = () => switcher.querySelector('[aria-pressed="true"]');
+            const old = active();
+            const before = old && old.getBoundingClientRect();
+            const was = shownOutput;
+            shownOutput = current;
             switcher.replaceChildren(
                 el('div', { class: 'page-tabs', role: 'group', 'aria-label': '輸出' }, outputs.items.map((o) =>
                     el('button', { class: 'page-tab', type: 'button', 'aria-pressed': String(o.id === current), onclick: () => select(o.id) }, o.label))),
                 small('plus-lg', '新增輸出', addOutput),
                 small('pencil', '修改名稱', () => renameOutput(selected)),
                 current === '1' ? '' : small('trash', '刪除輸出', () => removeOutput(selected), 'danger-text'));
+            const now = active();
+            if (before && now && was !== current) slidePill(now.parentElement, before, now);
         }
 
         function apply(config) {
@@ -260,6 +271,8 @@
         }
 
         async function addOutput() {
+            // 清單還沒讀到就存，會蓋掉雲端的。
+            await outputsReady;
             if (outputs.items.length >= 50) {
                 toast('最多 50 個輸出', 'warning');
                 return;
@@ -270,24 +283,35 @@
             open(id);
         }
 
-        async function renameOutput(output) {
+        async function renameOutput({ id }) {
+            await outputsReady;
+            const output = outputs.items.find((o) => o.id === id);
+            if (!output) return;
             const input = el('input', { type: 'text', class: 'form-input', maxlength: 40, value: output.label, 'aria-label': '輸出名稱', style: { marginTop: '16px' } });
-            if (!await confirm({ title: '修改名稱', body: input, confirmLabel: '儲存' }) || !input.value.trim()) return;
+            if (!await confirm({ title: '修改名稱', body: input, confirmLabel: '儲存', invalid: () => (input.value.trim() ? null : input) })) return;
             await saveOutputs({ ...outputs, items: outputs.items.map((o) => (o.id === output.id ? { ...o, label: input.value.trim() } : o)) });
             paintSwitcher();
         }
 
         async function removeOutput(output) {
+            const removed = sync;
             const ok = await confirm({ title: `刪除「${output.label}」？`, message: '這個輸出的設定會一起刪除，OBS 裡的網址也會失效。', confirmLabel: '刪除', danger: true });
             if (!ok) return;
-            const removed = sync;
+            await outputsReady;
+            // 對話框開著時，別的分頁換了配對碼：現在打開的已經是另一組設定。
+            if (sync !== removed) {
+                toast('配對碼已經換過了，沒有刪除', 'error');
+                return;
+            }
             await saveOutputs({ ...outputs, items: outputs.items.filter((o) => o.id !== output.id) });
             open('1');
             await removed.remove();
             toast('已刪除輸出');
         }
 
-        async function loadOutputs() {
+        const loadOutputs = () => (outputsReady = pullOutputs());
+
+        async function pullOutputs() {
             outputsSync = new global.NekoSync(options.widgetId + '--outputs', { pairCode });
             const data = await outputsSync.pull();
             const items = (Array.isArray(data.items) ? data.items : [])
@@ -299,7 +323,10 @@
             paintSwitcher();
         }
 
-        async function save(config, doneMessage) {
+        let saveAgain = false;
+
+        async function save(config, doneMessage, button) {
+            saveAgain = false;
             saveButton.disabled = true;
             const next = mergeConfig(options, config);
             const target = sync;
@@ -312,6 +339,13 @@
             }
             if (!result.ok) {
                 toast('儲存失敗，瀏覽器不讓網站存資料，雲端也連不上', 'error');
+                shake(button || saveButton);
+                return;
+            }
+            // 儲存到一半又改了東西、按了 Ctrl+S，把後來改的也存起來。
+            // 還原、匯入時表單還是舊的，沒有改過就不能再存，不然會蓋回去。
+            if (saveAgain && sync === target && JSON.stringify(form.values) !== before) {
+                save(form.values, doneMessage);
                 return;
             }
             // 儲存的時候切換了輸出，或又改了設定：畫面上的內容要留著。
@@ -321,7 +355,10 @@
             }
             if (result.revoked) toast('已存在這台裝置，但這組配對碼已經作廢，請套用新的配對碼', 'warning');
             else if (target.cloudEnabled() && !result.cloud) toast('已存在這台裝置，但雲端連不上，OBS 畫面要等連上後才會更新', 'warning');
-            else toast(doneMessage);
+            else {
+                celebrate(button || saveButton);
+                toast(doneMessage);
+            }
         }
 
         async function showHistory() {
@@ -349,7 +386,8 @@
             await saveText(`${options.widgetId}-settings-${Date.now()}.json`, JSON.stringify(payload, null, 2));
         }
 
-        async function importSettings() {
+        async function importSettings(e) {
+            const button = e.currentTarget;
             const file = await pickFile();
             if (!file) return;
             let parsed = null;
@@ -363,7 +401,7 @@
                 return;
             }
             const ok = await confirm({ title: '匯入設定？', message: '目前這個輸出的設定會被換掉，之後可以從歷史版本還原。', confirmLabel: '匯入' });
-            if (ok) await save({ ...parsed.data, ...options.onImport }, '已匯入設定');
+            if (ok) await save({ ...parsed.data, ...options.onImport }, '已匯入設定', button);
         }
 
         // 同一份設定換了配對碼時要留著還沒儲存的修改（keepEdits），回傳有沒有這種修改。
@@ -402,9 +440,9 @@
 
         async function changePair() {
             const input = el('input', { type: 'password', class: 'form-input is-code', autocomplete: 'off', maxlength: 40, 'aria-label': '配對碼', style: { marginTop: '16px' } });
-            const ok = await confirm({ title: '使用其他配對碼', message: '貼上另一台裝置的配對碼，兩邊就會用同一份設定。這台裝置的畫面會換成那組配對碼的內容。', body: input, confirmLabel: '套用' });
+            const ok = await confirm({ title: '使用其他配對碼', message: '貼上另一台裝置的配對碼，兩邊就會用同一份設定。這台裝置的畫面會換成那組配對碼的內容。', body: input, confirmLabel: '套用', invalid: () => (input.value.trim() ? null : input) });
             const code = input.value.trim();
-            if (!ok || !code || code === pairCode) return;
+            if (!ok || code === pairCode) return;
             await usePair(code, '已套用配對碼');
         }
 
@@ -476,8 +514,12 @@
             if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
             e.preventDefault();
             if (e.repeat || document.querySelector('dialog[open]')) return;
-            if (document.activeElement) document.activeElement.blur();
-            saveButton.click();
+            // 數字欄位離開時才寫回，先離開再回來，才能接著打字。
+            const focused = document.activeElement;
+            if (focused) focused.blur();
+            if (saveButton.disabled) saveAgain = true;
+            else saveButton.click();
+            if (focused && focused !== document.body) focused.focus({ preventScroll: true });
         });
         global.addEventListener('beforeunload', (e) => {
             if (dirty) e.preventDefault();

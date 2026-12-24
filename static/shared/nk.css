@@ -59,6 +59,8 @@
   --font-round: "Nunito", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-code: "JetBrains Mono", Consolas, Monaco, monospace;
 
+  --paw-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='21' rx='7' ry='6'/%3E%3Cellipse cx='8' cy='13' rx='3' ry='3.6'/%3E%3Cellipse cx='13' cy='8' rx='3' ry='3.6'/%3E%3Cellipse cx='19' cy='8' rx='3' ry='3.6'/%3E%3Cellipse cx='24' cy='13' rx='3' ry='3.6'/%3E%3C/svg%3E");
+
   --page-max: 1280px;
   --page-px: 32px;
 }
@@ -320,6 +322,10 @@ body.nk {
   color: var(--text-primary);
 }
 
+.nk .tool-card:active {
+  transform: scale(.985);
+}
+
 .nk .tool-card-icon {
   flex: none;
   display: grid;
@@ -392,6 +398,19 @@ body.nk {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .nk .setting-row-control > .page-tabs {
+    width: 100%;
+    gap: 2px;
+  }
+
+  .nk .setting-row-control > .page-tabs .page-tab {
+    flex: 1 0 auto;
+    padding: 0 4px;
+  }
 }
 
 /* 進度條：沒有 value 就是還不知道進度。 */
@@ -529,6 +548,42 @@ body.nk {
   width: 100%;
 }
 
+/* 複製成功時按鈕換成打勾（nk-ui.js 的 copied）。 */
+.nk .is-copied {
+  position: relative;
+  color: transparent !important;
+}
+
+.nk .is-copied > :not(.nk-copied-mark) {
+  opacity: 0;
+}
+
+.nk .nk-copied-mark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  background: var(--success-fg);
+  pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425z'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: nk-copied-pop .35s cubic-bezier(.2, 1.6, .4, 1);
+}
+
+.nk .btn-primary > .nk-copied-mark {
+  background: var(--on-accent);
+}
+
+@keyframes nk-copied-pop {
+  from {
+    transform: scale(.3);
+  }
+}
+
 .nk .btn:disabled,
 .nk .btn[aria-disabled="true"] {
   opacity: .5;
@@ -547,6 +602,7 @@ body.nk {
 /* ---- 分頁 ---- */
 
 .nk .page-tabs {
+  position: relative;
   display: flex;
   gap: 6px;
   width: fit-content;
@@ -595,6 +651,22 @@ body.nk {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
+}
+
+/* 換選到的那格時，主色底從舊的滑到新的（nk-ui.js 的 slidePill）。 */
+.nk .nk-pill {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.nk .is-pill-moving > .page-tab {
+  position: relative;
+  z-index: 1;
+}
+
+.nk .is-pill-moving > .page-tab:is(.active, [aria-selected="true"], [aria-pressed="true"]) {
+  background: transparent !important;
 }
 
 /* ---- 表單 ---- */
@@ -766,28 +838,63 @@ body.nk {
   cursor: pointer;
 }
 
+/* 勾勾是切出來的形狀，用 mask 從左邊畫出來。 */
 .nk :where(input[type="checkbox"]:not([role="switch"])) {
   appearance: none;
   -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
   flex-shrink: 0;
   width: 20px;
   height: 20px;
   margin: 0;
   border: 2px solid var(--border-strong);
   border-radius: 7px;
-  background: transparent center / 14px no-repeat;
+  background: transparent;
   cursor: pointer;
-  transition: all .15s;
+  transition: all .2s;
+}
+
+.nk :where(input[type="checkbox"]:not([role="switch"]))::before {
+  width: 11px;
+  height: 11px;
+  background: var(--on-accent);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  content: "";
+  -webkit-mask: linear-gradient(90deg, #000 50%, transparent 50%) 100% 0 / 200% 100% no-repeat;
+  mask: linear-gradient(90deg, #000 50%, transparent 50%) 100% 0 / 200% 100% no-repeat;
+  transition: all .12s;
+}
+
+.nk :where(input[type="checkbox"]:not([role="switch"], :disabled)):hover {
+  border-color: var(--accent);
 }
 
 .nk :where(input[type="checkbox"]:not([role="switch"])):checked {
   border-color: var(--accent);
-  background-color: var(--accent);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%230e1016' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  background: var(--accent);
 }
 
-html[data-theme="light"] .nk :where(input[type="checkbox"]:not([role="switch"])):checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+.nk :where(input[type="checkbox"]:not([role="switch"])):checked:focus {
+  animation: nk-check-box .3s cubic-bezier(.2, 1.6, .4, 1);
+}
+
+.nk :where(input[type="checkbox"]:not([role="switch"])):checked::before {
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+  transition: all .25s ease-out .05s;
+}
+
+@keyframes nk-check-box {
+  from {
+    transform: scale(.82);
+  }
+}
+
+@media (forced-colors: active) {
+  .nk :where(input[type="checkbox"]:not([role="switch"]))::before {
+    background: CanvasText;
+  }
 }
 
 /* 開關：<input type="checkbox" role="switch">。 */
@@ -905,8 +1012,14 @@ html[data-theme="light"] .nk :where(input[type="checkbox"]:not([role="switch"]))
   background: var(--bg-hover);
 }
 
-.nk .choice:has(input:checked),
+/* 分成兩段：舊版 OBS 看不懂 :has()，寫在一起會整段失效。 */
 .nk .choice.active {
+  background: var(--accent-dim);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.nk .choice:has(input:checked) {
   background: var(--accent-dim);
   color: var(--accent-ink);
   font-weight: 700;
@@ -1039,6 +1152,7 @@ html[data-theme="light"] .nk :where(input[type="checkbox"]:not([role="switch"]))
   background: var(--bg-soft);
   color: var(--text-muted);
   text-align: center;
+  animation: nk-rise .35s cubic-bezier(.2, .8, .2, 1);
 }
 
 .nk .empty-state strong {
@@ -1163,6 +1277,7 @@ html[data-theme="light"] .nk :where(input[type="checkbox"]:not([role="switch"]))
 
 .nk .save-bar.is-dirty .save-bar-hint {
   color: var(--accent-warm);
+  animation: nk-rise .25s cubic-bezier(.2, .8, .2, 1);
 }
 
 @media (max-width: 640px) {
@@ -1201,6 +1316,34 @@ dialog.nk-dialog::backdrop {
   background: rgba(5, 6, 9, .6);
 }
 
+.nk-sheet-grip {
+  display: none;
+}
+
+/* 刪掉的那一列留下的影子（nk-ui.js 的 leave）。 */
+.nk .nk-leaving {
+  pointer-events: none;
+}
+
+/* 關掉時留下的影子（nk-ui.js 的 dialogOut）。 */
+.nk-dialog-ghost {
+  position: fixed;
+  z-index: 3000;
+  overflow: hidden;
+  background: var(--bg-secondary);
+  box-shadow: var(--pop-shadow);
+}
+
+.nk-dialog-shade {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3000;
+  background: rgba(5, 6, 9, .6);
+}
+
 .nk .nk-dialog-title {
   margin-bottom: 8px;
   font-size: 18px;
@@ -1227,6 +1370,54 @@ dialog.nk-dialog[open] {
   from {
     opacity: 0;
     transform: translateY(8px) scale(.98);
+  }
+}
+
+dialog.nk-dialog[open]::backdrop {
+  animation: nk-fade .2s ease;
+}
+
+@keyframes nk-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 窄畫面：對話框是從下面滑上來的面板，往下拉可以關掉。 */
+@media (max-width: 640px) {
+  .nk dialog.nk-dialog,
+  dialog.nk-dialog.nk {
+    width: 100%;
+    max-width: 100%;
+    max-height: 88vh;
+    margin: auto 0 0;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    overscroll-behavior: contain;
+  }
+
+  dialog.nk-dialog[open] {
+    animation: nk-sheet-up .28s cubic-bezier(.2, .8, .2, 1);
+  }
+
+  .nk-sheet-grip {
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: -12px auto 14px;
+    border-radius: var(--radius-pill);
+    background: var(--border-strong);
+  }
+
+  .nk-sheet-grip,
+  .nk .nk-dialog-title {
+    touch-action: none;
+  }
+}
+
+@keyframes nk-sheet-up {
+  from {
+    transform: translateY(100%);
   }
 }
 
@@ -1278,6 +1469,154 @@ dialog.nk-dialog[open] {
   background: var(--info-fg);
 }
 
+/* ---- 微互動：用法在 nk-ui.js ---- */
+
+@keyframes nk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.nk .is-revealing > :not([hidden], dialog, .nk-toast) {
+  animation: nk-rise .4s cubic-bezier(.2, .8, .2, 1) backwards;
+}
+
+.nk .is-revealing > :nth-child(2) {
+  animation-delay: .05s;
+}
+
+.nk .is-revealing > :nth-child(3) {
+  animation-delay: .1s;
+}
+
+.nk .is-revealing > :nth-child(n + 4) {
+  animation-delay: .15s;
+}
+
+.nk .nk-shake {
+  animation: nk-shake .38s cubic-bezier(.36, .07, .19, .97);
+}
+
+@keyframes nk-shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+.nk .nk-celebrate {
+  animation: nk-celebrate .5s cubic-bezier(.2, 1.4, .4, 1);
+}
+
+@keyframes nk-celebrate {
+  35% {
+    transform: scale(1.08);
+  }
+
+  65% {
+    transform: scale(.97);
+  }
+}
+
+.nk .is-bump {
+  animation: nk-bump .45s cubic-bezier(.2, 1.4, .4, 1);
+}
+
+@keyframes nk-bump {
+  40% {
+    transform: scale(1.12);
+  }
+}
+
+.nk .is-appear {
+  animation: nk-appear .5s cubic-bezier(.2, 1.4, .4, 1);
+}
+
+@keyframes nk-appear {
+  from {
+    transform: scale(0);
+  }
+
+  60% {
+    transform: scale(1.2);
+  }
+}
+
+.nk-burst {
+  position: fixed;
+  z-index: 9998;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.nk-burst i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+}
+
+.nk-burst i.is-paw {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border-radius: 0;
+  -webkit-mask: var(--paw-mask) center / contain no-repeat;
+  mask: var(--paw-mask) center / contain no-repeat;
+}
+
+.nk-loader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  width: 100%;
+  height: 3px;
+  background: var(--accent);
+  pointer-events: none;
+  transform-origin: left;
+  animation: nk-loading 12s cubic-bezier(.1, .7, .2, 1) .3s both;
+}
+
+@keyframes nk-loading {
+  from {
+    transform: scaleX(0);
+  }
+
+  8% {
+    transform: scaleX(.35);
+  }
+
+  30% {
+    transform: scaleX(.62);
+  }
+
+  to {
+    transform: scaleX(.92);
+  }
+}
+
+/* 換深淺色時，新的顏色從按的地方擴散（theme.js）。 */
+html.nk-theme-vt::view-transition-old(root),
+html.nk-theme-vt::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.nk-theme-vt *,
+html.nk-theme-vt *::before,
+html.nk-theme-vt *::after {
+  transition: none !important;
+}
+
 @media (max-width: 768px) {
   :root {
     --radius-lg: 22px;
@@ -1308,8 +1647,14 @@ dialog.nk-dialog[open] {
   .nk *::before,
   .nk *::after,
   .nk-toast,
-  dialog.nk-dialog[open] {
+  dialog.nk-dialog[open],
+  dialog.nk-dialog[open]::backdrop {
     animation: none !important;
     transition: none !important;
+  }
+
+  .nk-loader {
+    animation: none;
+    transform: scaleX(.6);
   }
 }

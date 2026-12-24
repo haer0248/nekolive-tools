@@ -1,18 +1,19 @@
 (function () {
     'use strict';
 
-    const { el, icon, toast, confirm, copy, saveText, pickFile } = window.NekoUI;
+    const { el, icon, toast, confirm, copy, saveText, pickFile, celebrate, confetti, shake } = window.NekoUI;
     const store = window.NekoStore;
     const main = document.querySelector('.nk main');
     let busy = false;
 
-    async function run(label, task) {
+    async function run(label, task, button) {
         if (busy) return;
         busy = true;
         try {
             await task();
         } catch (e) {
             toast(`${label}失敗，請稍後再試`, 'error');
+            shake(button);
         }
         busy = false;
     }
@@ -22,20 +23,23 @@
         el('div', null, el('h2', null, title), el('p', { class: 'form-help' }, hint)),
         el('div', { class: 'setting-row-control' }, controls));
 
-    async function changePair() {
+    async function changePair(e) {
+        const button = e.currentTarget;
         const input = el('input', { type: 'password', class: 'form-input is-code', autocomplete: 'off', maxlength: 40, 'aria-label': '配對碼', style: { marginTop: '16px' } });
-        const ok = await confirm({ title: '使用其他配對碼', message: '貼上另一台裝置的配對碼，兩邊就會用同一份設定。這台裝置會換成那組配對碼的內容。', body: input, confirmLabel: '套用' });
+        const ok = await confirm({ title: '使用其他配對碼', message: '貼上另一台裝置的配對碼，兩邊就會用同一份設定。這台裝置會換成那組配對碼的內容。', body: input, confirmLabel: '套用', invalid: () => (input.value.trim() ? null : input) });
         const code = input.value.trim();
-        if (!ok || !code) return;
+        if (!ok) return;
         const problem = await store.checkPairCode(code);
         if (problem || !store.setPairCode(code)) toast(problem || '儲存失敗，瀏覽器不讓網站存資料', 'error');
         else {
+            celebrate(button);
             toast('已套用配對碼');
             paintWeakPair();
         }
     }
 
-    async function regeneratePair() {
+    async function regeneratePair(e) {
+        const button = e.currentTarget;
         const ok = await confirm({
             title: '產生新的配對碼？',
             message: '配對碼外流時使用。所有小工具的設定會搬到新的配對碼，舊的配對碼和雲端資料會刪除，OBS 裡每個網址都要重新複製。',
@@ -45,9 +49,10 @@
         if (!ok) return;
         await run('產生配對碼', async () => {
             await store.regeneratePair();
+            celebrate(button);
             toast('已產生新的配對碼，記得更新 OBS 裡的網址');
             paintWeakPair();
-        });
+        }, button);
     }
 
     async function exportAll() {
@@ -61,7 +66,8 @@
         });
     }
 
-    async function importAll() {
+    async function importAll(e) {
+        const button = e.currentTarget;
         const file = await pickFile();
         if (!file) return;
         let parsed = null;
@@ -87,6 +93,7 @@
             }
             const { count, notUploaded } = await store.importAll(parsed.widgets);
             const skipped = Object.keys(parsed.widgets).length - count;
+            if (count) confetti(button);
             toast(skipped ? `已匯入 ${count} 份設定，${skipped} 份內容不正確，沒有匯入` : `已匯入 ${count} 份設定`, skipped ? 'warning' : undefined);
             if (notUploaded) toast(`有 ${notUploaded} 份只存在這台裝置，沒有傳到雲端。請確認配對碼還有效，再匯入一次`, 'warning');
             if (blocked) toast('自訂 HTML 的網路圖片先關掉了，要顯示的話到自訂文字裡打開', 'warning');

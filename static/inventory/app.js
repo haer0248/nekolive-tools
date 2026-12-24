@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    const { el, icon, toast, confirm, saveText, pickFile } = window.NekoUI;
+    const { el, icon, toast, confirm, saveText, pickFile, celebrate, leave, flip, rollCount } = window.NekoUI;
     const $ = (id) => document.getElementById(id);
 
     const STORAGE_KEY = 'nekolive_inventory_calc_v1';
@@ -12,6 +12,9 @@
 
     const body = $('items-body');
     const rate = $('commission-rate');
+    const rowOf = new Map();
+    const keys = new WeakMap();
+    let lastKey = 0;
     let drag = null;
 
     const text = (value) => (typeof value === 'string' || typeof value === 'number' ? String(value).replace(/[\r\n]+/g, ' ').slice(0, 500) : '');
@@ -61,16 +64,24 @@
 
     const marginOf = ({ net, revenue }) => (revenue !== 0 ? net / revenue * 100 : 0);
 
-    function paintNumber(node, value, unit) {
-        node.textContent = format(value) + (unit || '');
+    function keyOf(item) {
+        if (!keys.has(item)) keys.set(item, ++lastKey);
+        return keys.get(item);
+    }
+
+    // 清單可能很長，改抽成會動到每一格，still 是直接換掉數字。
+    function paintNumber(node, value, unit, still) {
+        const shown = format(value) + (unit || '');
+        if (still) node.textContent = shown;
+        else rollCount(node, shown);
         node.classList.toggle('is-error', value < 0);
     }
 
-    function paintRow(row, item) {
+    function paintRow(row, item, still) {
         const result = compute(item);
         const cells = row.querySelectorAll('.calc-cell');
-        [result.cost, result.revenue, result.commission, result.net].forEach((value, i) => paintNumber(cells[i], value));
-        paintNumber(cells[4], marginOf(result), '%');
+        [result.cost, result.revenue, result.commission, result.net].forEach((value, i) => paintNumber(cells[i], value, '', still));
+        paintNumber(cells[4], marginOf(result), '%', still);
     }
 
     function paintSummary() {
@@ -83,26 +94,28 @@
         paintNumber($('sum-margin'), marginOf(sum), '%');
     }
 
+    const rows = () => [...body.querySelectorAll('[data-key]')];
+
     function moveItem(from, to) {
         if (from === to || to < 0 || to >= state.items.length) return;
         const [moved] = state.items.splice(from, 1);
         state.items.splice(to, 0, moved);
         saveState();
-        render();
-        body.children[to].querySelector('.drag-handle').focus();
+        flip(body, render);
+        rows()[to].querySelector('.drag-handle').focus();
     }
 
     function rowIndexAt(y) {
-        const rows = [...body.children];
-        const index = rows.findIndex((row) => y < row.getBoundingClientRect().bottom);
-        return index < 0 ? rows.length - 1 : index;
+        const all = rows();
+        const index = all.findIndex((row) => y < row.getBoundingClientRect().bottom);
+        return index < 0 ? all.length - 1 : index;
     }
 
     function endDrag(apply) {
         if (!drag) return;
         const { from, to } = drag;
         drag = null;
-        for (const row of body.children) row.classList.remove('is-dragging', 'is-target');
+        for (const row of rows()) row.classList.remove('is-dragging', 'is-target');
         if (apply) moveItem(from, to);
     }
 
@@ -121,7 +134,7 @@
             onpointermove: (e) => {
                 if (!drag) return;
                 drag.to = rowIndexAt(e.clientY);
-                [...body.children].forEach((other, i) => other.classList.toggle('is-target', i === drag.to && i !== drag.from));
+                rows().forEach((other, i) => other.classList.toggle('is-target', i === drag.to && i !== drag.from));
             },
             onpointerup: () => endDrag(true),
             onpointercancel: () => endDrag(false),
@@ -129,7 +142,8 @@
                 if (e.key === 'Escape') endDrag(false);
                 if (drag || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
                 e.preventDefault();
-                moveItem(index, index + (e.key === 'ArrowUp' ? -1 : 1));
+                const from = state.items.indexOf(item);
+                if (from >= 0) moveItem(from, from + (e.key === 'ArrowUp' ? -1 : 1));
             }
         }, icon('grip-vertical'));
 
@@ -149,7 +163,7 @@
             }
         })));
 
-        const row = el('tr', null,
+        const row = el('tr', { 'data-key': keyOf(item) },
             el('td', null, handle),
             inputs,
             Array.from({ length: 5 }, () => el('td', { class: 'text-right num calc-cell' })),
@@ -158,18 +172,21 @@
                 type: 'button',
                 title: '刪除',
                 'aria-label': `刪除第 ${index + 1} 項`,
-                onclick: () => {
-                    state.items.splice(index, 1);
+                onclick: () => leave(row, () => {
+                    state.items = state.items.filter((other) => other !== item);
                     if (!state.items.length) state.items.push(blankItem());
                     saveState();
                     render();
-                }
+                })
             }, icon('trash'))));
         paintRow(row, item);
+        rowOf.set(item, row);
         return row;
     }
 
     function render() {
+        drag = null;
+        rowOf.clear();
         body.replaceChildren(...state.items.map(buildRow));
         paintSummary();
     }
@@ -183,7 +200,7 @@
             const result = compute(item);
             return [csvText(item.name), num(item.qty), num(item.cost), num(item.price), ...[result.cost, result.revenue, result.commission, result.net, marginOf(result)].map((value) => value.toFixed(2))];
         });
-        const cell = (value) => (/[^\w.\-\ufeff]/.test(String(value)) ? '"' + String(value).replace(/"/g, '""') + '"' : String(value));
+        const cell = (value) => (/[",\r\n]/.test(String(value)) ? '"' + String(value).replace(/"/g, '""') + '"' : String(value));
         return '\ufeff' + [CSV_HEADER, ...rows].map((row) => row.map(cell).join(',')).join('\n');
     }
 
@@ -257,6 +274,7 @@
         state.items = items;
         saveState();
         render();
+        celebrate($('import-csv'));
         toast(`已匯入 ${items.length} 項商品`);
     }
 
@@ -277,7 +295,7 @@
     rate.addEventListener('input', () => {
         state.commissionRate = normRate(rate.value);
         saveState();
-        state.items.forEach((item, i) => paintRow(body.children[i], item));
+        rowOf.forEach((row, item) => paintRow(row, item, true));
         paintSummary();
     });
     rate.addEventListener('change', () => {
