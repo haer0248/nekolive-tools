@@ -39,7 +39,7 @@
     }, {
         title: '其他服務',
         items: [
-            ['https://offline-app-update.nekolive.net/', 'download', '離線版工具箱', '資料只存在自己的電腦，不使用雲端。'],
+            ['/desktop/', 'download', '離線版工具箱', '資料只存在自己的電腦，不使用雲端。'],
             ['https://nekolive.net/', 'heart', 'Nekolive', '創作者斗內平台。'],
             ['https://songlist.nekolive.net/', 'music-note-list', '歌單 Songlist', '直播點歌歌單。'],
             ['https://track.nekolive.net/', 'broadcast', 'OBS Track', '在 OBS 顯示正在播放的歌曲。']

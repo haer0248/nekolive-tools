@@ -37,6 +37,6 @@ npx clean-css-cli static/styles.css -o static/styles.min.css
 ```
 
 - 新的 OBS 小工具照 `obs/index.html` 和 `static/typing/app.js` 寫，設定頁、預覽、同步、備份由 `static/shared/nk-page.js` 處理。
-- `static/shared/` 的 `nk.css`、`nk-ui.js`、`theme.js` 和[離線版](https://offline-app-update.nekolive.net/)的檔案內容相同，改一邊要一起改另一邊。
+- `static/shared/` 的 `nk.css`、`nk-ui.js`、`theme.js` 和[離線版](https://tools.nekolive.net/desktop/)的檔案內容相同，改一邊要一起改另一邊。
 - 頁面有 CSP，行內的 `<script>` 和 `onclick=""` 不會執行。
 - 使用者輸入、匯入檔案和同步來的內容一律用 `textContent` 放進畫面，不用 `innerHTML`。

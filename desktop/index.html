@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <meta name="theme-color" content="#0e1016" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#f3f4f7" media="(prefers-color-scheme: light)" />
+        <title>Nekolive 工具箱</title>
+        <link rel="canonical" href="https://tools.nekolive.net/desktop/" />
+        <meta name="referrer" content="no-referrer" />
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://nekolive.net; base-uri 'none'; form-action 'none'" />
+        <meta name="description" content="給實況主用的桌面版創作者工具，裝好之後資料保存在您自己的設備上，不會上傳伺服器或任何地方。" />
+        <link rel="icon" type="image/x-icon" href="https://nekolive.net/assets/favicon.ico" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@100..900&amp;family=Nunito:wght@600..900&amp;display=swap" />
+        <style>
+            :root {
+                color-scheme: dark;
+                --bg-primary: #0e1016;
+                --bg-secondary: #171a23;
+                --border: #1d2029;
+                --text-primary: #eef0f3;
+                --text-secondary: #b9bfcb;
+                --text-muted: #8a919d;
+                --accent: #91beff;
+                --accent-hover: #b3d1ff;
+                --on-accent: var(--bg-primary);
+                --warning-fg: #fbbf24;
+                --card-shadow: 0 10px 30px -12px rgba(0, 0, 0, .55);
+                --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+                --font-round: "Nunito", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+                --radius: 16px;
+                --radius-lg: 24px;
+                --radius-pill: 999px;
+            }
+
+            @media (prefers-color-scheme: light) {
+                :root {
+                    color-scheme: light;
+                    --bg-primary: #f3f4f7;
+                    --bg-secondary: #ffffff;
+                    --border: #e3e5e9;
+                    --text-primary: #16181d;
+                    --text-secondary: #4f5663;
+                    --text-muted: #5f6672;
+                    --accent: #2a66c9;
+                    --accent-hover: #1f55ad;
+                    --warning-fg: #b45309;
+                    --card-shadow: 0 8px 24px -12px rgba(30, 40, 70, .18);
+                }
+            }
+
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+
+            body {
+                background: var(--bg-primary);
+                color: var(--text-primary);
+                font-family: var(--font-sans);
+                font-size: 14px;
+                line-height: 1.6;
+            }
+
+            a {
+                color: var(--accent);
+                text-decoration: none;
+                transition: all .15s;
+            }
+
+            a:hover {
+                color: var(--accent-hover);
+            }
+
+            a:focus-visible {
+                outline: 2px solid var(--accent);
+                outline-offset: 2px;
+            }
+
+            .wrap {
+                max-width: 840px;
+                margin: 0 auto;
+                padding: 0 24px;
+            }
+
+            .top-inner {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                height: 64px;
+            }
+
+            .brand {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                color: var(--text-primary);
+                font-family: var(--font-round);
+                font-size: 18px;
+                font-weight: 900;
+            }
+
+            .brand:hover {
+                color: var(--text-primary);
+            }
+
+            .brand img {
+                display: block;
+                width: 28px;
+                height: 28px;
+                border-radius: 8px;
+            }
+
+            .top-nav {
+                display: flex;
+                gap: 16px;
+            }
+
+            .top-link {
+                color: var(--text-secondary);
+            }
+
+            .hero {
+                padding: 24px 0;
+            }
+
+            .eyebrow {
+                margin-bottom: 8px;
+                color: var(--text-muted);
+                font-family: var(--font-round);
+                font-size: 12px;
+                font-weight: 800;
+                letter-spacing: .08em;
+            }
+
+            .hero h1 {
+                margin-bottom: 8px;
+                font-size: 24px;
+                font-weight: 900;
+                line-height: 1.4;
+            }
+
+            .hero p {
+                color: var(--text-secondary);
+            }
+
+            .download {
+                padding: 24px;
+                border-radius: var(--radius-lg);
+                background: var(--bg-secondary);
+                box-shadow: var(--card-shadow);
+            }
+
+            .download-btn {
+                display: inline-block;
+                margin-bottom: 8px;
+                padding: 12px 24px;
+                border-radius: var(--radius-pill);
+                background: var(--accent);
+                color: var(--on-accent);
+                font-weight: 800;
+                text-align: center;
+            }
+
+            .download-btn:hover {
+                background: var(--accent-hover);
+                color: var(--on-accent);
+            }
+
+            .store-app {
+                margin-bottom: 16px;
+            }
+
+            .req {
+                color: var(--text-muted);
+                font-size: 13px;
+            }
+
+            .section {
+                padding-top: 40px;
+            }
+
+            .section h2 {
+                margin-bottom: 16px;
+                font-size: 18px;
+                font-weight: 900;
+                line-height: 1.4;
+            }
+
+            .section-hash {
+                color: var(--accent);
+                font-family: var(--font-round);
+            }
+
+            .section h3 {
+                margin-bottom: 8px;
+                color: var(--text-muted);
+                font-size: 13px;
+                font-weight: 700;
+            }
+
+            .tools + h3 {
+                margin-top: 24px;
+            }
+
+            .tools {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                column-gap: 24px;
+                list-style: none;
+            }
+
+            .tools li {
+                padding: 8px 0;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .help {
+                padding: 16px;
+                border-radius: min(20px, var(--radius-lg));
+                background: color-mix(in srgb, var(--warning-fg) 12%, var(--bg-secondary));
+            }
+
+            footer {
+                margin-top: 40px;
+                padding: 24px 0 calc(24px + env(safe-area-inset-bottom, 0px));
+                border-top: 1px solid var(--border);
+                font-size: 13px;
+            }
+
+            .foot {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px 24px;
+            }
+
+            .foot p {
+                color: var(--text-muted);
+            }
+
+            .foot nav {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px 24px;
+            }
+
+            .foot nav a {
+                color: var(--text-secondary);
+            }
+
+            .foot nav a:hover,
+            .top-link:hover {
+                color: var(--accent-hover);
+            }
+
+            @media (max-width: 640px) {
+                .wrap {
+                    padding: 0 16px;
+                }
+
+                .download {
+                    padding: 16px;
+                    border-radius: 22px;
+                }
+
+                .download-btn {
+                    display: block;
+                }
+
+                .tools {
+                    grid-template-columns: minmax(0, 1fr);
+                }
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                a {
+                    transition: none;
+                }
+            }
+        </style>
+    </head>
+
+    <body>
+        <header class="top">
+            <div class="wrap top-inner">
+                <a class="brand" href="https://nekolive.net/"><img src="https://nekolive.net/favicon.png" alt="" />Nekolive</a>
+                <nav class="top-nav">
+                    <a class="top-link" href="/">網頁小工具</a>
+                    <a class="top-link" href="https://help.nekolive.net/" target="_blank" rel="noopener">客服中心</a>
+                </nav>
+            </div>
+        </header>
+
+        <main class="wrap">
+            <section class="hero">
+                <p class="eyebrow">TOOLBOX</p>
+                <h1>Nekolive 工具箱</h1>
+                <p>給實況主用的桌面版創作者工具，裝好之後資料保存在您自己的設備上，不會上傳伺服器或任何地方。</p>
+            </section>
+
+            <section class="download">
+                <a href="https://apps.microsoft.com/detail/9PC99ZMM6V4T" class="download-btn">從 Microsoft Store 取得</a>
+                <p class="store-app"><a href="ms-windows-store://pdp/?productid=9PC99ZMM6V4T">直接開啟 Microsoft Store 應用程式</a></p>
+                <p class="req">僅支援 Windows 10（版本 19041 以上）／11（64 位元）、支援自動更新</p>
+                <p class="req">裝過舊版的資料會轉移到 Microsoft Store 版。</p>
+            </section>
+
+            <section class="section">
+                <h2><span class="section-hash">#</span> 內建工具</h2>
+                <h3>直播畫面</h3>
+                <ul class="tools">
+                    <li>時鐘（六種樣式與電子鐘）</li>
+                    <li>翻牌倒數、純文字倒數</li>
+                    <li>跨年與聖誕節倒數</li>
+                    <li>跑馬燈</li>
+                    <li>滾動字幕</li>
+                    <li>打字機文字</li>
+                    <li>自訂文字</li>
+                    <li>暫離畫面</li>
+                    <li>DVD 彈跳文字</li>
+                    <li>快速換景與道具擺放</li>
+                    <li>互動迷霧</li>
+                </ul>
+                <h3>直播幕後</h3>
+                <ul class="tools">
+                    <li>訂閱者抽獎</li>
+                    <li>庫存與利潤計算</li>
+                    <li>留言卡片圖片</li>
+                    <li>OBS 備份與還原</li>
+                </ul>
+            </section>
+
+            <section class="section">
+                <h2><span class="section-hash">#</span> 自動更新失敗</h2>
+                <p class="help">移除 App 會一起刪除資料，請先到設定頁匯出。<br />解決辦法：由工作管理員（首頁或詳細資訊）搜尋「nekolive」，正確的話會顯示「Node.js JavaScript Runtime」，點選並結束工作，再從 Microsoft Store 重新安裝即可。</p>
+            </section>
+        </main>
+
+        <footer>
+            <div class="wrap foot">
+                <p>&copy; Nekolive.net All rights reserved.</p>
+                <nav>
+                    <a href="https://nekolive.net/privacy">隱私權政策</a>
+                    <a href="https://discord.gg/phfQxBxz6v">Discord</a>
+                </nav>
+            </div>
+        </footer>
+    </body>
+</html>
